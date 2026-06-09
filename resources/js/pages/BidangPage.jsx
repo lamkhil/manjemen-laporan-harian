@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import { getStoredUser } from '../api/auth'
+import { notify } from '../lib/toast'
+import RelationManager, { pillAktif } from '../components/RelationManager'
+import { TableSkeleton } from '../components/Skeleton'
 
 const empty = { name: '', description: '', is_active: true, sort_order: 0 }
 
@@ -8,6 +12,7 @@ export default function BidangPage() {
   const user = getStoredUser()
   const isAdmin = user?.role === 'admin'
   const [items, setItems] = useState([])
+  const [categories, setCategories] = useState([])
   const [loading, setLoading] = useState(false)
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(empty)
@@ -19,6 +24,7 @@ export default function BidangPage() {
     finally { setLoading(false) }
   }
   useEffect(() => { load() }, [])
+  useEffect(() => { api.get('/categories', { params: { active_only: 1 } }).then(({ data }) => setCategories(data)).catch(() => {}) }, [])
 
   function startNew() { setEditing('new'); setForm(empty); setError('') }
   function startEdit(it) { setEditing(it.id); setForm({ ...empty, ...it }); setError('') }
@@ -30,24 +36,24 @@ export default function BidangPage() {
     try {
       if (editing === 'new') await api.post('/bidangs', form)
       else await api.patch(`/bidangs/${editing}`, form)
-      cancel(); load()
+      cancel(); load(); notify('Unit tersimpan.')
     } catch (err) { setError(err?.response?.data?.message || 'Gagal menyimpan.') }
   }
 
   async function remove(id) {
-    if (!confirm('Hapus bidang ini? Semua jenis layanan di dalamnya juga akan terhapus.')) return
-    try { await api.delete(`/bidangs/${id}`); load() }
-    catch (err) { alert(err?.response?.data?.message || 'Gagal hapus.') }
+    if (!confirm('Hapus unit ini? Semua jenis layanan di dalamnya juga akan terhapus.')) return
+    try { await api.delete(`/bidangs/${id}`); load(); notify('Unit dihapus.') }
+    catch (err) { notify(err?.response?.data?.message || 'Gagal hapus.', 'error') }
   }
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold">Bidang DPMPTSP</h1>
-          <p className="text-sm text-slate-500">Sekretariat, Penanaman Modal, PTSP, UPTSA, dll.</p>
+          <h1 className="page-title">Unit</h1>
+          <p className="page-sub mt-0.5">Unit utama: Sekretariat, Penanaman Modal, PTSP.</p>
         </div>
-        {isAdmin && <button className="btn-primary" onClick={startNew}>+ Bidang</button>}
+        {isAdmin && <button className="btn-primary" onClick={startNew}>+ Unit</button>}
       </div>
 
       {editing && (
@@ -79,31 +85,32 @@ export default function BidangPage() {
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
-        <table className="w-full text-sm min-w-[640px]">
-          <thead className="bg-slate-50 text-slate-600">
+        <table className="data-table min-w-[640px]">
+          <thead>
             <tr>
-              <th className="text-left p-3">Nama</th>
-              <th className="text-left p-3">Deskripsi</th>
-              <th className="text-left p-3">Jenis Layanan</th>
-              <th className="p-3">Aktif</th>
-              <th className="p-3"></th>
+              <th>Nama</th>
+              <th>Deskripsi</th>
+              <th>Jenis Layanan</th>
+              <th className="text-center">Aktif</th>
+              <th></th>
             </tr>
           </thead>
           <tbody>
-            {loading && <tr><td className="p-3 text-slate-500" colSpan={5}>Memuat…</td></tr>}
-            {!loading && items.length === 0 && <tr><td className="p-3 text-slate-500" colSpan={5}>Tidak ada data.</td></tr>}
+            {loading && <TableSkeleton rows={3} cols={5} />}
+            {!loading && items.length === 0 && <tr><td className="text-slate-500 text-center py-8" colSpan={5}>Tidak ada data.</td></tr>}
             {items.map((it) => (
-              <tr key={it.id} className="border-t border-slate-100">
-                <td className="p-3 font-medium">{it.name}</td>
-                <td className="p-3 text-slate-600">{it.description || '-'}</td>
-                <td className="p-3 text-slate-600 text-xs">
+              <tr key={it.id}>
+                <td className="font-medium text-slate-800">{it.name}</td>
+                <td className="text-slate-600">{it.description || '-'}</td>
+                <td className="text-slate-600 text-xs">
                   {(it.jenis_layanans || []).length === 0 ? '-' : `${it.jenis_layanans.length} jenis`}
                 </td>
-                <td className="p-3 text-center">{it.is_active ? <span className="pill bg-emerald-100 text-emerald-700">aktif</span> : <span className="pill bg-slate-100">nonaktif</span>}</td>
-                <td className="p-3 text-right whitespace-nowrap">
+                <td className="text-center">{it.is_active ? <span className="pill bg-emerald-100 text-emerald-700">aktif</span> : <span className="pill bg-slate-100 text-slate-500">nonaktif</span>}</td>
+                <td className="text-right whitespace-nowrap">
+                  <Link to={`/bidangs/${it.id}`} className="font-medium text-brand-600 hover:text-brand-700">Kelola →</Link>
                   {isAdmin && <>
-                    <button className="text-brand-600 mr-3" onClick={() => startEdit(it)}>Edit</button>
-                    <button className="text-red-600" onClick={() => remove(it.id)}>Hapus</button>
+                    <button className="ml-3 font-medium text-slate-600 hover:text-slate-800" onClick={() => startEdit(it)}>Edit</button>
+                    <button className="ml-3 font-medium text-red-600 hover:text-red-700" onClick={() => remove(it.id)}>Hapus</button>
                   </>}
                 </td>
               </tr>
@@ -112,6 +119,29 @@ export default function BidangPage() {
         </table>
         </div>
       </div>
+
+      {isAdmin && (
+        <RelationManager
+          title="Jenis Layanan Global"
+          description="Layanan yang berlaku untuk semua unit (tanpa induk)."
+          endpoint="/jenis-layanans"
+          scope={{}}
+          clientFilter={(r) => !r.bidang_id && !r.sub_bidang_id}
+          canManage={isAdmin}
+          createLabel="Jenis Layanan"
+          columns={[
+            { key: 'name', label: 'Nama', render: (r) => <span className="font-medium text-slate-800">{r.name}</span> },
+            { key: 'category', label: 'Kategori', render: (r) => r.category ? <span className="pill" style={{ background: (r.category.color || '#e2e8f0') + '22', color: r.category.color || '#475569' }}>{r.category.name}</span> : <span className="text-slate-300">—</span> },
+            { key: 'is_active', label: 'Aktif', align: 'center', render: (r) => pillAktif(r.is_active) },
+          ]}
+          fields={[
+            { name: 'name', label: 'Nama', type: 'text', required: true },
+            { name: 'category_id', label: 'Kategori', type: 'select', options: categories.map((c) => ({ value: c.id, label: c.name })) },
+            { name: 'description', label: 'Deskripsi', type: 'text', colSpan: 2 },
+            { name: 'is_active', label: 'Aktif', type: 'checkbox', default: true },
+          ]}
+        />
+      )}
     </div>
   )
 }

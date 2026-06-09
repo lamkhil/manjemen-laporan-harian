@@ -15,7 +15,7 @@ class ReportController extends Controller
     public function index(Request $request): JsonResponse
     {
         $q = Report::query()
-            ->with(['user:id,name,unit_kerja,jabatan', 'category:id,name,color,is_service', 'bidang:id,name'])
+            ->with(['user:id,name', 'category:id,name,color,is_service', 'bidang:id,name'])
             ->withCount('items')
             ->orderByDesc('report_date')
             ->orderByDesc('id');
@@ -54,7 +54,7 @@ class ReportController extends Controller
         $this->authorizeAccess($request, $report);
 
         $report->load([
-            'user:id,name,unit_kerja,jabatan',
+            'user:id,name',
             'category:id,name,color,is_service',
             'bidang:id,name',
             'items.category',

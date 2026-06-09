@@ -18,8 +18,6 @@ class DatabaseSeeder extends Seeder
                 'email' => 'admin@dpmptsp-surabaya.my.id',
                 'password' => Hash::make('admin'),
                 'role' => 'admin',
-                'unit_kerja' => 'DPMPTSP Kota Surabaya',
-                'jabatan' => 'Administrator Sistem',
             ]);
         } else {
             User::create([
@@ -28,8 +26,6 @@ class DatabaseSeeder extends Seeder
                 'email' => 'admin@dpmptsp-surabaya.my.id',
                 'password' => Hash::make('admin'),
                 'role' => 'admin',
-                'unit_kerja' => 'DPMPTSP Kota Surabaya',
-                'jabatan' => 'Administrator Sistem',
             ]);
         }
 
@@ -40,8 +36,6 @@ class DatabaseSeeder extends Seeder
                 'nip' => '198505152010012003',
                 'password' => Hash::make('user123'),
                 'role' => 'staff',
-                'unit_kerja' => 'DPMPTSP Kota Surabaya',
-                'jabatan' => 'Petugas Klinik Investasi',
             ]
         );
 

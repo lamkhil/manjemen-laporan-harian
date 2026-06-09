@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { getStoredUser } from '../api/auth'
+import { notify } from '../lib/toast'
+import { TableSkeleton } from '../components/Skeleton'
 
 const empty = { name: '', color: '#3b82f6', is_violation: false, is_service: false, is_active: true, sort_order: 0, description: '' }
 
@@ -32,6 +34,7 @@ export default function CategoriesPage() {
       else await api.patch(`/categories/${editing}`, form)
       cancel()
       load()
+      notify('Kategori tersimpan.')
     } catch (err) {
       setError(err?.response?.data?.message || 'Gagal menyimpan.')
     }
@@ -39,16 +42,16 @@ export default function CategoriesPage() {
 
   async function remove(id) {
     if (!confirm('Hapus kategori ini?')) return
-    try { await api.delete(`/categories/${id}`); load() }
-    catch (err) { alert(err?.response?.data?.message || 'Gagal hapus.') }
+    try { await api.delete(`/categories/${id}`); load(); notify('Kategori dihapus.') }
+    catch (err) { notify(err?.response?.data?.message || 'Gagal hapus.', 'error') }
   }
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold">Kategori Laporan</h1>
-          <p className="text-sm text-slate-500">Daftar jenis kegiatan / pelanggaran.</p>
+          <h1 className="page-title">Kategori Laporan</h1>
+          <p className="page-sub mt-0.5">Klasifikasi umum aktivitas (Pelayanan, Konsultasi, dll).</p>
         </div>
         {isAdmin && <button className="btn-primary" onClick={startNew}>+ Kategori</button>}
       </div>
@@ -88,24 +91,24 @@ export default function CategoriesPage() {
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
-        <table className="w-full text-sm min-w-[720px]">
-          <thead className="bg-slate-50 text-slate-600">
-            <tr><th className="text-left p-3">Nama</th><th className="p-3">Warna</th><th className="p-3">Input Pelanggaran</th><th className="p-3">Pelayanan</th><th className="p-3">Aktif</th><th className="p-3"></th></tr>
+        <table className="data-table min-w-[720px]">
+          <thead>
+            <tr><th>Nama</th><th className="text-center">Warna</th><th className="text-center">Input Pelanggaran</th><th className="text-center">Pelayanan</th><th className="text-center">Aktif</th><th></th></tr>
           </thead>
           <tbody>
-            {loading && <tr><td className="p-3 text-slate-500" colSpan={6}>Memuat…</td></tr>}
-            {!loading && items.length === 0 && <tr><td className="p-3 text-slate-500" colSpan={6}>Tidak ada data.</td></tr>}
+            {loading && <TableSkeleton rows={4} cols={6} />}
+            {!loading && items.length === 0 && <tr><td className="text-slate-500 text-center py-8" colSpan={6}>Tidak ada data.</td></tr>}
             {items.map((c) => (
-              <tr key={c.id} className="border-t border-slate-100">
-                <td className="p-3 font-medium">{c.name}</td>
-                <td className="p-3"><span className="inline-block w-5 h-5 rounded" style={{ background: c.color }} /></td>
-                <td className="p-3 text-center">{c.is_violation ? <span className="pill bg-red-100 text-red-700">YA</span> : '-'}</td>
-                <td className="p-3 text-center">{c.is_service ? <span className="pill bg-sky-100 text-sky-700">YA</span> : '-'}</td>
-                <td className="p-3 text-center">{c.is_active ? <span className="pill bg-emerald-100 text-emerald-700">aktif</span> : <span className="pill bg-slate-100">nonaktif</span>}</td>
-                <td className="p-3 text-right">
+              <tr key={c.id}>
+                <td className="font-medium text-slate-800">{c.name}</td>
+                <td className="text-center"><span className="inline-block w-5 h-5 rounded ring-1 ring-slate-200" style={{ background: c.color }} /></td>
+                <td className="text-center">{c.is_violation ? <span className="pill bg-red-100 text-red-700">YA</span> : <span className="text-slate-300">—</span>}</td>
+                <td className="text-center">{c.is_service ? <span className="pill bg-sky-100 text-sky-700">YA</span> : <span className="text-slate-300">—</span>}</td>
+                <td className="text-center">{c.is_active ? <span className="pill bg-emerald-100 text-emerald-700">aktif</span> : <span className="pill bg-slate-100 text-slate-500">nonaktif</span>}</td>
+                <td className="text-right whitespace-nowrap">
                   {isAdmin && <>
-                    <button className="text-brand-600 mr-3" onClick={() => startEdit(c)}>Edit</button>
-                    <button className="text-red-600" onClick={() => remove(c.id)}>Hapus</button>
+                    <button className="font-medium text-brand-600 hover:text-brand-700" onClick={() => startEdit(c)}>Edit</button>
+                    <button className="ml-3 font-medium text-red-600 hover:text-red-700" onClick={() => remove(c.id)}>Hapus</button>
                   </>}
                 </td>
               </tr>

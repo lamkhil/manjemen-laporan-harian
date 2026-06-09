@@ -21,8 +21,8 @@ export function roleLabel(role) {
   }[role] || 'Staff'
 }
 
-export async function login(nip, password) {
-  const { data } = await api.post('/login', { nip, password })
+export async function login(nip, password, extra = {}) {
+  const { data } = await api.post('/login', { nip, password, ...extra })
   localStorage.setItem('token', data.token)
   localStorage.setItem('user', JSON.stringify(data.user))
   return data.user

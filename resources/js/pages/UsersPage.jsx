@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, apiBase } from '../api/client'
 import { getStoredUser, isAdmin as isAdminFn, roleLabel } from '../api/auth'
+import { notify } from '../lib/toast'
+import { TableSkeleton } from '../components/Skeleton'
+import Select from '../components/Select'
 
-const empty = { name: '', nip: '', email: '', password: '', role: 'staff', unit_kerja: '', jabatan: '', bidang_id: '', default_sub_bidang_id: '', default_loket_id: '' }
+const empty = { name: '', nip: '', email: '', password: '', role: 'staff', bidang_id: '', default_sub_bidang_id: '', default_loket_id: '' }
 
 const ROLE_OPTIONS = [
   ['staff', 'Staff'],
@@ -10,6 +13,14 @@ const ROLE_OPTIONS = [
   ['koordinator_subbidang', 'Koordinator Sub Bidang'],
   ['admin', 'Administrator'],
 ]
+
+const ROLE_BADGE = {
+  admin: 'bg-violet-100 text-violet-700',
+  koordinator_bidang: 'bg-blue-100 text-blue-700',
+  koordinator_subbidang: 'bg-teal-100 text-teal-700',
+  staff: 'bg-slate-100 text-slate-600',
+  user: 'bg-slate-100 text-slate-600',
+}
 
 export default function UsersPage() {
   const me = getStoredUser()
@@ -79,6 +90,7 @@ export default function UsersPage() {
       else await api.patch(`/users/${editing}`, payload)
       cancel()
       load()
+      notify('Data pegawai tersimpan.')
     } catch (err) {
       const errs = err?.response?.data?.errors
       if (errs) setError(Object.values(errs).flat().join(', '))
@@ -92,8 +104,8 @@ export default function UsersPage() {
 
   async function remove(id) {
     if (!confirm('Hapus pengguna ini?')) return
-    try { await api.delete(`/users/${id}`); load() }
-    catch (err) { alert(err?.response?.data?.message || 'Gagal hapus.') }
+    try { await api.delete(`/users/${id}`); load(); notify('Pegawai dihapus.') }
+    catch (err) { notify(err?.response?.data?.message || 'Gagal hapus.', 'error') }
   }
 
   function downloadExample() {
@@ -121,8 +133,8 @@ export default function UsersPage() {
     <div className="space-y-4">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
         <div>
-          <h1 className="text-xl font-bold">Manajemen Pegawai</h1>
-          <p className="text-sm text-slate-500">Kelola akun pegawai pengawas wilayah.</p>
+          <h1 className="page-title">Manajemen Pegawai</h1>
+          <p className="page-sub mt-0.5">Kelola akun & peran pegawai DPMPTSP.</p>
         </div>
         <div className="flex gap-2 flex-wrap">
           <button className="btn-ghost" onClick={downloadExample}>📥 Contoh CSV</button>
@@ -189,40 +201,29 @@ export default function UsersPage() {
             </div>
             <div>
               <label className="label">Role</label>
-              <select className="input" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-                {ROLE_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-              </select>
-              {form.role === 'koordinator_bidang' && <p className="text-xs text-slate-400 mt-1">Wajib pilih Bidang di bawah.</p>}
+              <Select value={form.role} searchable={false}
+                options={ROLE_OPTIONS.map(([v, l]) => ({ value: v, label: l }))}
+                onChange={(v) => setForm({ ...form, role: v })} />
+              {form.role !== 'admin' && <p className="text-xs text-slate-400 mt-1">Bidang wajib diisi untuk non-admin.</p>}
               {form.role === 'koordinator_subbidang' && <p className="text-xs text-slate-400 mt-1">Wajib pilih Default Sub Bidang di bawah.</p>}
             </div>
             <div>
-              <label className="label">Unit Kerja</label>
-              <input className="input" value={form.unit_kerja || ''} onChange={(e) => setForm({ ...form, unit_kerja: e.target.value })} />
-            </div>
-            <div className="md:col-span-2">
-              <label className="label">Jabatan</label>
-              <input className="input" value={form.jabatan || ''} onChange={(e) => setForm({ ...form, jabatan: e.target.value })} />
-            </div>
-            <div>
-              <label className="label">Bidang</label>
-              <select className="input" value={form.bidang_id || ''} onChange={(e) => setForm({ ...form, bidang_id: e.target.value })}>
-                <option value="">— Tidak ada —</option>
-                {bidangs.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-              </select>
+              <label className="label">Bidang{form.role !== 'admin' && <span className="text-red-500"> *</span>}</label>
+              <Select value={form.bidang_id || ''} placeholder="— Tidak ada —" clearable
+                options={bidangs.map(b => ({ value: b.id, label: b.name }))}
+                onChange={(v) => setForm({ ...form, bidang_id: v })} />
             </div>
             <div>
               <label className="label">Default Sub Bidang</label>
-              <select className="input" value={form.default_sub_bidang_id || ''} onChange={(e) => setForm({ ...form, default_sub_bidang_id: e.target.value, default_loket_id: '' })}>
-                <option value="">— Tidak ada —</option>
-                {subBidangs.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-              </select>
+              <Select value={form.default_sub_bidang_id || ''} placeholder="— Tidak ada —" clearable
+                options={subBidangs.map(l => ({ value: l.id, label: l.name }))}
+                onChange={(v) => setForm({ ...form, default_sub_bidang_id: v, default_loket_id: '' })} />
             </div>
             <div>
               <label className="label">Default Loket</label>
-              <select className="input" value={form.default_loket_id || ''} onChange={(e) => setForm({ ...form, default_loket_id: e.target.value })}>
-                <option value="">— Tidak ada —</option>
-                {filteredLokets.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-              </select>
+              <Select value={form.default_loket_id || ''} placeholder="— Tidak ada —" clearable
+                options={filteredLokets.map(l => ({ value: l.id, label: l.name }))}
+                onChange={(v) => setForm({ ...form, default_loket_id: v })} />
             </div>
           </div>
           {error && <div className="text-xs text-red-600">{error}</div>}
@@ -234,40 +235,36 @@ export default function UsersPage() {
       )}
 
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm min-w-[860px]">
-          <thead className="bg-slate-50 text-slate-600">
+        <table className="w-full text-sm min-w-[880px]">
+          <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wide">
             <tr>
-              <th className="text-left p-3">NIP/NIK</th>
-              <th className="text-left p-3">Nama</th>
-              <th className="text-left p-3">Email</th>
-              <th className="text-left p-3">Role</th>
-              <th className="text-left p-3">Unit/Jabatan</th>
-              <th className="text-left p-3">Sub Bidang/Loket</th>
-              <th className="p-3"></th>
+              <th className="text-left font-medium px-4 py-3">NIP / NIK</th>
+              <th className="text-left font-medium px-4 py-3">Nama</th>
+              <th className="text-left font-medium px-4 py-3">Role</th>
+              <th className="text-left font-medium px-4 py-3">Sub Bidang / Loket</th>
+              <th className="px-4 py-3 w-28"></th>
             </tr>
           </thead>
-          <tbody>
-            {loading && <tr><td colSpan={7} className="p-3 text-slate-500">Memuat…</td></tr>}
-            {!loading && items.length === 0 && <tr><td colSpan={7} className="p-3 text-slate-500">Tidak ada data.</td></tr>}
+          <tbody className="divide-y divide-slate-100">
+            {loading && <TableSkeleton rows={5} cols={5} />}
+            {!loading && items.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-500">Tidak ada data.</td></tr>}
             {items.map((u) => (
-              <tr key={u.id} className="border-t border-slate-100">
-                <td className="p-3 font-mono text-xs">{u.nip || '-'}</td>
-                <td className="p-3 font-medium">{u.name}</td>
-                <td className="p-3 text-slate-600">{u.email || '-'}</td>
-                <td className="p-3">{u.role === 'admin'
-                  ? <span className="pill bg-violet-100 text-violet-700">{roleLabel(u.role)}</span>
-                  : <span className="pill bg-slate-100">{roleLabel(u.role)}</span>}</td>
-                <td className="p-3 text-slate-600">
-                  <div>{u.unit_kerja}</div>
-                  <div className="text-xs text-slate-400">{u.jabatan}</div>
+              <tr key={u.id} className="align-middle hover:bg-slate-50/70">
+                <td className="px-4 py-3 align-middle">
+                  <div className="font-mono text-xs text-slate-600">{u.nip || '-'}</div>
+                  {u.email && <div className="text-xs text-slate-400">{u.email}</div>}
                 </td>
-                <td className="p-3 text-slate-600 text-xs">
+                <td className="px-4 py-3 align-middle font-medium text-slate-800">{u.name}</td>
+                <td className="px-4 py-3 align-middle">
+                  <span className={`pill whitespace-nowrap ${ROLE_BADGE[u.role] || ROLE_BADGE.staff}`}>{roleLabel(u.role)}</span>
+                </td>
+                <td className="px-4 py-3 align-middle text-slate-600 text-xs">
                   <div>{u.default_sub_bidang?.name || '-'}</div>
-                  <div className="text-slate-400">{u.default_loket?.name || '-'}</div>
+                  {u.default_loket?.name && <div className="text-slate-400">{u.default_loket.name}</div>}
                 </td>
-                <td className="p-3 text-right whitespace-nowrap">
-                  <button className="text-brand-600 mr-3" onClick={() => startEdit(u)}>Edit</button>
-                  {u.id !== me.id && <button className="text-red-600" onClick={() => remove(u.id)}>Hapus</button>}
+                <td className="px-4 py-3 align-middle text-right whitespace-nowrap">
+                  <button className="font-medium text-brand-600 hover:text-brand-700" onClick={() => startEdit(u)}>Edit</button>
+                  {u.id !== me.id && <button className="ml-3 font-medium text-red-600 hover:text-red-700" onClick={() => remove(u.id)}>Hapus</button>}
                 </td>
               </tr>
             ))}

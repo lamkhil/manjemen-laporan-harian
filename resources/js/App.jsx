@@ -1,11 +1,12 @@
+import { useState } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
+import SplashScreen from './components/SplashScreen'
 import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
 import CategoriesPage from './pages/CategoriesPage'
 import BidangPage from './pages/BidangPage'
-import JenisLayananPage from './pages/JenisLayananPage'
-import SubBidangPage from './pages/SubBidangPage'
-import LoketPage from './pages/LoketPage'
+import BidangDetailPage from './pages/BidangDetailPage'
+import SubBidangDetailPage from './pages/SubBidangDetailPage'
 import UsersPage from './pages/UsersPage'
 import AktivitasPage from './pages/AktivitasPage'
 import AktivitasEditPage from './pages/AktivitasEditPage'
@@ -33,8 +34,13 @@ function ManageRoute({ children }) {
 }
 
 export default function App() {
+  // Splash hanya saat buka aplikasi dalam kondisi belum login.
+  const [showSplash, setShowSplash] = useState(() => !getToken())
+
   return (
-    <Routes>
+    <>
+      {showSplash && <SplashScreen onDone={() => setShowSplash(false)} />}
+      <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/print/:id" element={<Protected><ReportPrintPage /></Protected>} />
       <Route element={<Protected><Layout /></Protected>}>
@@ -43,9 +49,8 @@ export default function App() {
         <Route path="/categories" element={<AdminRoute><CategoriesPage /></AdminRoute>} />
         <Route path="/bidangs" element={<AdminRoute><BidangPage /></AdminRoute>} />
         <Route path="/users" element={<AdminRoute><UsersPage /></AdminRoute>} />
-        <Route path="/jenis-layanans" element={<ManageRoute><JenisLayananPage /></ManageRoute>} />
-        <Route path="/sub-bidangs" element={<ManageRoute><SubBidangPage /></ManageRoute>} />
-        <Route path="/lokets" element={<ManageRoute><LoketPage /></ManageRoute>} />
+        <Route path="/bidangs/:id" element={<ManageRoute><BidangDetailPage /></ManageRoute>} />
+        <Route path="/sub-bidangs/:id" element={<ManageRoute><SubBidangDetailPage /></ManageRoute>} />
         <Route path="/aktivitas" element={<AktivitasPage />} />
         <Route path="/aktivitas/new" element={<AktivitasEditPage />} />
         <Route path="/aktivitas/:id" element={<AktivitasEditPage />} />
@@ -53,6 +58,7 @@ export default function App() {
         <Route path="/reports/new" element={<Navigate to="/aktivitas/new" replace />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+      </Routes>
+    </>
   )
 }

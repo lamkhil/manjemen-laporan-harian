@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, apiBase } from '../api/client'
 import { getStoredUser, getToken } from '../api/auth'
+import Skeleton from '../components/Skeleton'
+import Select from '../components/Select'
 
 export default function AktivitasPage() {
   const user = getStoredUser()
@@ -11,16 +13,20 @@ export default function AktivitasPage() {
   const [categoryId, setCategoryId] = useState('')
   const [categories, setCategories] = useState([])
   const [bidangs, setBidangs] = useState([])
+  const [subBidangs, setSubBidangs] = useState([])
   const [data, setData] = useState({ data: [], total: 0 })
   const [loading, setLoading] = useState(false)
 
   async function loadCats() {
-    const [a, b] = await Promise.all([
+    const isAdmin = user?.role === 'admin'
+    const [a, b, c] = await Promise.all([
       api.get('/categories', { params: { active_only: 1 } }),
-      user?.role === 'admin' ? api.get('/bidangs', { params: { active_only: 1 } }) : Promise.resolve({ data: [] }),
+      isAdmin ? api.get('/bidangs', { params: { active_only: 1 } }) : Promise.resolve({ data: [] }),
+      isAdmin ? api.get('/sub-bidangs', { params: { active_only: 1 } }) : Promise.resolve({ data: [] }),
     ])
     setCategories(a.data)
     setBidangs(b.data)
+    setSubBidangs(c.data)
   }
 
   async function load() {
@@ -71,6 +77,19 @@ export default function AktivitasPage() {
       })
   }
 
+  function downloadRekapSubBidang(subId, subName) {
+    const target = date || today
+    const url = `${apiBase}/reports-rekap/sub-bidang/${subId}/pdf?from=${target}&to=${target}`
+    fetch(url, { headers: { Authorization: `Bearer ${getToken()}` } })
+      .then(r => r.blob())
+      .then(b => {
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(b)
+        a.download = `rekap-${subName.toLowerCase().replace(/\s+/g, '-')}-${target}.pdf`
+        a.click()
+      })
+  }
+
   // Group by date for cleaner display
   const groups = data.data.reduce((acc, it) => {
     const d = (it.report?.report_date || '').slice(0, 10)
@@ -82,30 +101,21 @@ export default function AktivitasPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col md:flex-row md:items-end gap-3 md:justify-between">
+      <div className="flex flex-col md:flex-row md:items-center gap-3 md:justify-between">
         <div>
-          <h1 className="text-xl font-bold">Aktivitas</h1>
-          <p className="text-sm text-slate-500">Catat aktivitas/pelayanan harian. Setiap entri otomatis masuk ke laporan tanggalnya.</p>
+          <h1 className="page-title">Aktivitas</h1>
+          <p className="page-sub mt-0.5">Catat aktivitas/pelayanan harian. Setiap entri otomatis masuk ke laporan tanggalnya.</p>
         </div>
-        <div className="flex gap-2 flex-wrap items-center">
+        <div className="flex flex-wrap items-center gap-2">
           {user?.role === 'admin' && (
             <>
-              <button onClick={downloadRekap} className="btn-ghost">📋 Rekap PDF (semua)</button>
-              <select
-                className="input"
-                style={{ maxWidth: 220 }}
-                value=""
-                onChange={(e) => {
-                  if (e.target.value) {
-                    const b = bidangs.find(x => x.id === +e.target.value)
-                    if (b) downloadRekapBidang(b.id, b.name)
-                    e.target.value = ''
-                  }
-                }}
-              >
-                <option value="">📄 Rekap per Bidang…</option>
-                {bidangs.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-              </select>
+              <button onClick={downloadRekap} className="btn-ghost">📋 Rekap PDF</button>
+              <Select className="w-52" value="" placeholder="Rekap per Unit…"
+                options={bidangs.map(b => ({ value: b.id, label: b.name }))}
+                onChange={(v) => { const b = bidangs.find(x => x.id === +v); if (b) downloadRekapBidang(b.id, b.name) }} />
+              <Select className="w-56" value="" placeholder="Rekap per Sub Bidang…"
+                options={subBidangs.map(s => ({ value: s.id, label: s.name }))}
+                onChange={(v) => { const s = subBidangs.find(x => x.id === +v); if (s) downloadRekapSubBidang(s.id, s.name) }} />
             </>
           )}
           <Link to="/aktivitas/new" className="btn-primary">+ Aktivitas Baru</Link>
@@ -119,10 +129,9 @@ export default function AktivitasPage() {
         </div>
         <div>
           <label className="label">Kategori</label>
-          <select className="input" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-            <option value="">Semua</option>
-            {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          <Select value={categoryId} placeholder="Semua" clearable
+            options={categories.map(c => ({ value: c.id, label: c.name }))}
+            onChange={(v) => setCategoryId(v)} />
         </div>
         <div className="md:col-span-2">
           <label className="label">Cari (nama / NIB / perusahaan / aduan)</label>
@@ -130,7 +139,25 @@ export default function AktivitasPage() {
         </div>
       </div>
 
-      {loading && <div className="text-sm text-slate-500">Memuat…</div>}
+      {loading && (
+        <div className="space-y-3">
+          {Array.from({ length: 2 }).map((_, i) => (
+            <div key={i} className="card overflow-hidden">
+              <div className="bg-slate-50 px-3 py-2"><Skeleton className="h-4 w-40" /></div>
+              <div className="p-3 space-y-3">
+                {Array.from({ length: 3 }).map((_, j) => (
+                  <div key={j} className="flex items-center gap-3">
+                    <Skeleton className="h-4 w-12" />
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-4 flex-1 max-w-[220px]" />
+                    <Skeleton className="h-10 w-10 rounded-md" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       {!loading && data.data.length === 0 && <div className="card p-6 text-center text-slate-500">Belum ada aktivitas pada filter ini.</div>}
 
       {sortedDates.map(d => (

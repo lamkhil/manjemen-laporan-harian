@@ -35,8 +35,6 @@ class DemoPelayananSeeder extends Seeder
                     'email' => strtolower($name) . '@dpmptsp-surabaya.my.id',
                     'password' => Hash::make('petugas123'),
                     'role' => 'staff',
-                    'unit_kerja' => 'DPMPTSP Kota Surabaya',
-                    'jabatan' => 'Petugas Klinik Investasi',
                     'bidang_id' => $bidangPM?->id,
                     'default_sub_bidang_id' => $klinik?->id,
                     'default_loket_id' => $loketPerizinan?->id,

@@ -15,7 +15,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => response()->json(['status' => 'ok', 'app' => config('app.name')]));
 
-Route::post('/login', [AuthController::class, 'login']);
+Route::get('/config', [AuthController::class, 'config']);
+
+// Rate limit: maksimal 10 percobaan login per menit per IP (mitigasi brute-force).
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 
 Route::get('/users/example-csv', [UserController::class, 'exampleCsv']);
 
@@ -41,6 +44,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('reports-rekap/preview', [ReportPdfController::class, 'rekapPreview']);
     Route::get('reports-rekap/bidang/{bidang}/pdf', [ReportPdfController::class, 'rekapBidangDownload']);
     Route::get('reports-rekap/bidang/{bidang}/preview', [ReportPdfController::class, 'rekapBidangPreview']);
+    Route::get('reports-rekap/sub-bidang/{sub_bidang}/pdf', [ReportPdfController::class, 'rekapSubBidangDownload']);
+    Route::get('reports-rekap/sub-bidang/{sub_bidang}/preview', [ReportPdfController::class, 'rekapSubBidangPreview']);
 
     Route::get('aktivitas', [AktivitasController::class, 'index']);
     Route::get('aktivitas/{aktivita}', [AktivitasController::class, 'show']);

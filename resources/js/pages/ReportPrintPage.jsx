@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api } from '../api/client'
+import Skeleton from '../components/Skeleton'
 
 const HARI = { 0:'Minggu',1:'Senin',2:'Selasa',3:'Rabu',4:'Kamis',5:'Jumat',6:'Sabtu' }
 const BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember']
@@ -45,7 +46,23 @@ export default function ReportPrintPage() {
     return { items, isService, violations, locations, top, sorted, max, pkl, baliho, pct, male, female, companies, byPurpose, topPurpose, maxPurpose }
   }, [r])
 
-  if (!r || !stats) return <div className="p-8 text-slate-500">Memuat…</div>
+  if (!r || !stats) return (
+    <div className="bg-slate-100 min-h-screen p-4">
+      <div className="bg-white max-w-5xl mx-auto shadow p-8 space-y-5">
+        <div className="flex items-center gap-4 border-b pb-3">
+          <Skeleton className="w-16 h-16 rounded-full shrink-0" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-5 w-2/3 mx-auto" />
+            <Skeleton className="h-4 w-1/3 mx-auto" />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-16 rounded-lg" />)}
+        </div>
+        <Skeleton className="h-44 w-full rounded-lg" />
+      </div>
+    </div>
+  )
 
   const palette = ['#0ea5e9','#10b981','#f59e0b','#8b5cf6','#ec4899','#06b6d4','#ef4444','#84cc16']
   const jam = (r.time_start || r.time_end) ? ` Pukul ${(r.time_start || '').slice(0,5)} - ${(r.time_end || '').slice(0,5)}` : ''

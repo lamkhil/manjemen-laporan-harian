@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import { getStoredUser } from '../api/auth'
 import DashboardCharts from '../components/DashboardCharts'
+import Skeleton, { StatCardSkeleton, ChartCardSkeleton } from '../components/Skeleton'
 
 function StatCard({ label, value, icon, tone = 'blue' }) {
   const tones = {
@@ -79,16 +80,22 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        <StatCard label="Total Laporan" value={data?.total_reports || 0} icon="📄" tone="blue" />
-        <StatCard label="Total Item Aktivitas" value={totalItems} icon="📋" tone="violet" />
-        <StatCard label="Total Pelanggaran" value={violations} icon="⚠️" tone="red" />
-        <StatCard label="Persentase Pelanggaran" value={`${pct}%`} icon="🎯" tone="amber" />
-        <StatCard label="Aktivitas Terbanyak" value={top.length > 18 ? top.slice(0, 18) + '…' : top} icon="📊" tone="green" />
-        <StatCard label="Periode" value={from === to ? from : `${from} → ${to}`} icon="📅" tone="pink" />
+        {loading ? (
+          Array.from({ length: 6 }).map((_, i) => <StatCardSkeleton key={i} />)
+        ) : (
+          <>
+            <StatCard label="Total Laporan" value={data?.total_reports || 0} icon="📄" tone="blue" />
+            <StatCard label="Total Item Aktivitas" value={totalItems} icon="📋" tone="violet" />
+            <StatCard label="Total Pelanggaran" value={violations} icon="⚠️" tone="red" />
+            <StatCard label="Persentase Pelanggaran" value={`${pct}%`} icon="🎯" tone="amber" />
+            <StatCard label="Aktivitas Terbanyak" value={top.length > 18 ? top.slice(0, 18) + '…' : top} icon="📊" tone="green" />
+            <StatCard label="Periode" value={from === to ? from : `${from} → ${to}`} icon="📅" tone="pink" />
+          </>
+        )}
       </div>
 
       {loading
-        ? <div className="card p-4 text-sm text-slate-500">Memuat grafik…</div>
+        ? <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">{Array.from({ length: 4 }).map((_, i) => <ChartCardSkeleton key={i} />)}</div>
         : <DashboardCharts data={data} />}
 
       <div className="card overflow-hidden">
@@ -96,7 +103,18 @@ export default function DashboardPage() {
           <div className="font-semibold text-sm">Aktivitas Terbaru</div>
           <Link to="/aktivitas" className="text-xs text-brand-600">Lihat semua →</Link>
         </div>
-        {activitiesLoading && <div className="p-4 text-sm text-slate-500">Memuat…</div>}
+        {activitiesLoading && (
+          <div className="p-4 space-y-3">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-3">
+                <Skeleton className="h-4 w-16" />
+                <Skeleton className="h-4 w-12" />
+                <Skeleton className="h-4 flex-1 max-w-[260px]" />
+                <Skeleton className="h-10 w-10 rounded-md" />
+              </div>
+            ))}
+          </div>
+        )}
         {!activitiesLoading && activities.length === 0 && (
           <div className="p-6 text-center text-sm text-slate-500">Belum ada aktivitas pada periode ini.</div>
         )}

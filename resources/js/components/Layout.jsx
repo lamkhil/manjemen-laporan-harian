@@ -1,25 +1,77 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { logout, getStoredUser, isAdmin, canManageMaster, roleLabel } from '../api/auth'
+import { ToastHost } from '../lib/toast'
+import NotificationBell from './NotificationBell'
+
+const I = {
+  home: 'M3 11l9-7 9 7M5 10v10h14V10',
+  activity: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4',
+  tag: 'M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0l-7.2-7.2A2 2 0 013 12V5a2 2 0 012-2h7a2 2 0 011.4.6l7.2 7.2a2 2 0 010 2.6zM7.5 7.5h.01',
+  building: 'M3 21h18M5 21V5a2 2 0 012-2h10a2 2 0 012 2v16M9 7h.01M9 11h.01M9 15h.01M15 7h.01M15 11h.01M15 15h.01',
+  service: 'M4 21h16M5 21V11l7-5 7 5v10M9 21v-5a3 3 0 016 0v5',
+  pin: 'M12 21s7-5.5 7-11a7 7 0 10-14 0c0 5.5 7 11 7 11z M12 10a1.5 1.5 0 100-3 1.5 1.5 0 000 3z',
+  window: 'M4 5h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1zM3 9h18',
+  users: 'M17 21v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M11 7a4 4 0 11-8 0 4 4 0 018 0zM21 21v-2a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8',
+}
+
+function NavIcon({ d }) {
+  return <svg className="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+}
 
 export default function Layout() {
   const navigate = useNavigate()
   const location = useLocation()
   const user = getStoredUser()
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef(null)
 
-  useEffect(() => {
-    setDrawerOpen(false)
-  }, [location.pathname])
+  const admin = isAdmin(user)
+  const canManage = canManageMaster(user)
 
+  const sections = [
+    {
+      title: null,
+      items: [
+        { to: '/dashboard', label: 'Beranda', icon: I.home },
+        { to: '/aktivitas', label: 'Aktivitas', icon: I.activity },
+      ],
+    },
+    {
+      title: 'Master Data',
+      show: admin || canManage,
+      items: [
+        admin && { to: '/categories', label: 'Kategori', icon: I.tag },
+        admin && { to: '/bidangs', label: 'Unit', icon: I.building },
+        !admin && user?.role === 'koordinator_bidang' && user?.bidang_id && { to: `/bidangs/${user.bidang_id}`, label: 'Bidang Saya', icon: I.building },
+        !admin && user?.role === 'koordinator_subbidang' && user?.default_sub_bidang_id && { to: `/sub-bidangs/${user.default_sub_bidang_id}`, label: 'Sub Bidang Saya', icon: I.pin },
+      ].filter(Boolean),
+    },
+    {
+      title: 'Sistem',
+      show: admin,
+      items: [admin && { to: '/users', label: 'Pegawai', icon: I.users }].filter(Boolean),
+    },
+  ]
+
+  const flatItems = sections.flatMap((s) => s.items)
+  const current = flatItems.find((it) => location.pathname === it.to || location.pathname.startsWith(it.to + '/'))
+  const pageTitle = current?.label
+    || (location.pathname.startsWith('/sub-bidangs') ? 'Sub Bidang'
+      : location.pathname.startsWith('/bidangs') ? 'Unit'
+        : 'Beranda')
+
+  useEffect(() => { setDrawerOpen(false); setMenuOpen(false) }, [location.pathname])
   useEffect(() => {
-    if (drawerOpen) {
-      document.body.style.overflow = 'hidden'
-    } else {
-      document.body.style.overflow = ''
-    }
+    document.body.style.overflow = drawerOpen ? 'hidden' : ''
     return () => { document.body.style.overflow = '' }
   }, [drawerOpen])
+  useEffect(() => {
+    function onClick(e) { if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false) }
+    document.addEventListener('mousedown', onClick)
+    return () => document.removeEventListener('mousedown', onClick)
+  }, [])
 
   async function handleLogout() {
     await logout()
@@ -27,109 +79,109 @@ export default function Layout() {
   }
 
   const navCls = ({ isActive }) =>
-    `flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium ${
-      isActive ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+    `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+      isActive ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
     }`
 
-  const admin = isAdmin(user)
-  const canManage = canManageMaster(user)
+  const initials = (user?.name || '?').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()
 
-  const navLinks = (
+  const Brand = (
+    <div className="flex items-center gap-3">
+      <div className="grid place-items-center w-10 h-10 rounded-xl bg-white ring-1 ring-slate-200 shadow-sm p-1">
+        <img src="/logo.png" alt="Logo" className="w-full h-full object-contain" />
+      </div>
+      <div>
+        <div className="font-bold text-slate-800 leading-none">LaporCak</div>
+        <div className="text-xs text-slate-500 mt-0.5">DPMPTSP Surabaya</div>
+      </div>
+    </div>
+  )
+
+  const SidebarBody = (
     <>
-      <NavLink to="/dashboard" className={navCls}>📊 Beranda</NavLink>
-      <NavLink to="/aktivitas" className={navCls}>✏️ Aktivitas</NavLink>
-      {admin && <>
-        <NavLink to="/categories" className={navCls}>🏷️ Kategori</NavLink>
-        <NavLink to="/bidangs" className={navCls}>🏛️ Unit</NavLink>
-      </>}
-      {canManage && <>
-        <NavLink to="/jenis-layanans" className={navCls}>🛎️ Jenis Layanan</NavLink>
-        <NavLink to="/sub-bidangs" className={navCls}>📍 Sub Bidang</NavLink>
-        <NavLink to="/lokets" className={navCls}>🪟 Loket</NavLink>
-      </>}
-      {admin && <NavLink to="/users" className={navCls}>👥 Pegawai</NavLink>}
+      <div className="px-4 py-4 border-b border-slate-200">{Brand}</div>
+      <nav className="p-3 space-y-4 flex-1 overflow-y-auto">
+        {sections.map((s, i) => (
+          (s.show === undefined || s.show) && s.items.length > 0 && (
+            <div key={i} className="space-y-1">
+              {s.title && <div className="px-3 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">{s.title}</div>}
+              {s.items.map((it) => (
+                <NavLink key={it.to} to={it.to} className={navCls}>
+                  <NavIcon d={it.icon} /> {it.label}
+                </NavLink>
+              ))}
+            </div>
+          )
+        ))}
+      </nav>
+      <div className="p-3 border-t border-slate-200">
+        <div className="flex items-center gap-3 px-1 py-1">
+          <div className="grid place-items-center w-9 h-9 rounded-full bg-brand-100 text-brand-700 text-xs font-bold">{initials}</div>
+          <div className="min-w-0">
+            <div className="text-sm font-medium text-slate-800 truncate">{user?.name}</div>
+            <div className="text-xs text-slate-400 truncate">{roleLabel(user?.role)}</div>
+          </div>
+        </div>
+      </div>
     </>
   )
 
   return (
-    <div className="min-h-screen flex">
+    <div className="min-h-screen flex bg-slate-100">
       {/* Desktop sidebar */}
-      <aside className="w-60 bg-white border-r border-slate-200 hidden md:flex md:flex-col">
-        <div className="px-4 py-5 border-b border-slate-200">
-          <div className="font-bold text-brand-700">LaporCak</div>
-          <div className="text-xs text-slate-500">DPMPTSP Surabaya</div>
-        </div>
-        <nav className="p-3 space-y-1 flex-1">
-          {navLinks}
-        </nav>
-        <div className="p-3 border-t border-slate-200">
-          <div className="text-xs text-slate-500 mb-1">{user?.name}</div>
-          <div className="text-xs text-slate-400 mb-2">{roleLabel(user?.role)}</div>
-          <button onClick={handleLogout} className="btn-ghost w-full text-xs">Logout</button>
-        </div>
+      <aside className="w-64 bg-white border-r border-slate-200 hidden md:flex md:flex-col md:sticky md:top-0 md:h-screen">
+        {SidebarBody}
       </aside>
-
-      {/* Mobile drawer overlay */}
-      {drawerOpen && (
-        <div
-          className="fixed inset-0 bg-black/40 z-40 md:hidden"
-          onClick={() => setDrawerOpen(false)}
-          aria-hidden="true"
-        />
-      )}
 
       {/* Mobile drawer */}
-      <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200 flex flex-col transform transition-transform duration-200 ease-in-out md:hidden ${
-          drawerOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
-      >
-        <div className="px-4 py-5 border-b border-slate-200 flex items-center justify-between">
-          <div>
-            <div className="font-bold text-brand-700">LaporCak</div>
-            <div className="text-xs text-slate-500">DPMPTSP Surabaya</div>
-          </div>
-          <button
-            onClick={() => setDrawerOpen(false)}
-            className="p-1 rounded text-slate-500 hover:bg-slate-100"
-            aria-label="Tutup menu"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
-        </div>
-        <nav className="p-3 space-y-1 flex-1 overflow-y-auto">
-          {navLinks}
-        </nav>
-        <div className="p-3 border-t border-slate-200">
-          <div className="text-xs text-slate-500 mb-1">{user?.name}</div>
-          <div className="text-xs text-slate-400 mb-2">{roleLabel(user?.role)}</div>
-          <button onClick={handleLogout} className="btn-ghost w-full text-xs">Logout</button>
-        </div>
+      {drawerOpen && <div className="fixed inset-0 bg-black/40 z-40 md:hidden animate-overlay-in" onClick={() => setDrawerOpen(false)} aria-hidden="true" />}
+      <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200 flex flex-col transform transition-transform duration-200 md:hidden ${drawerOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        {SidebarBody}
       </aside>
 
-      <main className="flex-1 min-w-0">
-        <header className="md:hidden bg-white border-b border-slate-200 p-3 flex items-center justify-between">
-          <button
-            onClick={() => setDrawerOpen(true)}
-            className="p-2 -ml-2 rounded text-slate-700 hover:bg-slate-100"
-            aria-label="Buka menu"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="3" y1="6" x2="21" y2="6"></line>
-              <line x1="3" y1="12" x2="21" y2="12"></line>
-              <line x1="3" y1="18" x2="21" y2="18"></line>
-            </svg>
-          </button>
-          <div className="font-bold text-brand-700">LaporCak</div>
-          <button onClick={handleLogout} className="text-xs text-red-600">Logout</button>
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Top bar */}
+        <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200">
+          <div className="h-14 px-4 md:px-6 flex items-center gap-3">
+            <button onClick={() => setDrawerOpen(true)} className="md:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100" aria-label="Buka menu">
+              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
+            </button>
+            <h1 className="text-base font-semibold text-slate-800 truncate">{pageTitle}</h1>
+
+            <div className="ml-auto flex items-center gap-1.5">
+              <NotificationBell />
+              <div className="relative" ref={menuRef}>
+                <button onClick={() => setMenuOpen((v) => !v)} className="flex items-center gap-2 pl-1.5 pr-2 py-1 rounded-lg hover:bg-slate-100">
+                  <span className="grid place-items-center w-8 h-8 rounded-full bg-brand-100 text-brand-700 text-xs font-bold">{initials}</span>
+                  <span className="hidden sm:block text-sm font-medium text-slate-700 max-w-[140px] truncate">{user?.name}</span>
+                  <svg className="hidden sm:block w-4 h-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                </button>
+                {menuOpen && (
+                  <div className="absolute right-0 mt-2 w-56 card shadow-lg overflow-hidden z-50 animate-scale-in origin-top-right">
+                    <div className="px-4 py-3 border-b border-slate-100">
+                      <div className="text-sm font-medium text-slate-800 truncate">{user?.name}</div>
+                      <div className="text-xs text-slate-400 truncate">{user?.email || user?.nip}</div>
+                      <span className="pill bg-brand-50 text-brand-700 mt-2">{roleLabel(user?.role)}</span>
+                    </div>
+                    <button onClick={handleLogout} className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50">
+                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M16 17l5-5-5-5M21 12H9M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                      Keluar
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         </header>
-        <div className="p-4 md:p-6 max-w-7xl mx-auto">
-          <Outlet />
-        </div>
-      </main>
+
+        <main className="flex-1 p-4 md:p-6">
+          <div key={location.pathname} className="max-w-7xl mx-auto animate-fade-in-up">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+
+      <ToastHost />
     </div>
   )
 }

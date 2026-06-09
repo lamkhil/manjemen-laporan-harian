@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Bidang;
 use App\Models\Report;
+use App\Models\ReportItem;
+use App\Models\SubBidang;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -297,6 +299,80 @@ class ReportPdfController extends Controller
                 'items' => $totalItems,
                 'violations' => $totalViolations,
                 'reports' => $reports->count(),
+            ],
+        ];
+    }
+
+    public function rekapSubBidangPreview(Request $request, SubBidang $subBidang): Response
+    {
+        $data = $this->rekapSubBidangPayload($request, $subBidang);
+
+        return response()->view('pdf.rekap_sub_bidang', $data);
+    }
+
+    public function rekapSubBidangDownload(Request $request, SubBidang $subBidang): Response
+    {
+        $data = $this->rekapSubBidangPayload($request, $subBidang);
+        $pdf = Pdf::loadView('pdf.rekap_sub_bidang', $data)
+            ->setPaper('a4', 'portrait')
+            ->setOption(['isHtml5ParserEnabled' => true, 'isRemoteEnabled' => true, 'dpi' => 110]);
+
+        $slug = Str::slug($subBidang->name);
+        $from = $data['from']?->format('Ymd');
+        $to = $data['to']?->format('Ymd');
+        $name = $from === $to ? "rekap-$slug-$from.pdf" : "rekap-$slug-$from-sd-$to.pdf";
+
+        return $pdf->stream($name);
+    }
+
+    protected function rekapSubBidangPayload(Request $request, SubBidang $subBidang): array
+    {
+        abort_unless($request->user()?->isAdmin(), 403, 'Hanya admin.');
+
+        $from = $request->date('from') ?: Carbon::today();
+        $to = $request->date('to') ?: $from;
+
+        // Sub bidang ada di report_items (bukan reports), jadi di-scope lewat item.
+        $items = ReportItem::query()
+            ->where('sub_bidang_id', $subBidang->id)
+            ->whereHas('report', fn ($q) => $q->whereBetween('report_date', [$from->toDateString(), $to->toDateString()]))
+            ->with([
+                'report:id,report_date,user_id,violations_count',
+                'report.user:id,name',
+                'category:id,name,is_service',
+                'loket:id,name',
+                'jenisLayanan:id,name',
+                'photos',
+            ])
+            ->get()
+            ->sortBy(fn ($i) => $i->report?->report_date)
+            ->values();
+
+        $byLoket = $items->groupBy(fn ($i) => $i->loket?->name ?: '-')->map->count()->sortDesc();
+        $byJenis = $items->groupBy(fn ($i) => $i->jenisLayanan?->name ?: ($i->purpose ?: '-'))->map->count()->sortDesc();
+        $totalViolations = $items->pluck('report')->filter()->unique('id')->sum('violations_count');
+
+        $hari = [
+            'Sunday' => 'Minggu', 'Monday' => 'Senin', 'Tuesday' => 'Selasa',
+            'Wednesday' => 'Rabu', 'Thursday' => 'Kamis', 'Friday' => 'Jumat', 'Saturday' => 'Sabtu',
+        ];
+        $bulan = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
+            7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+        ];
+        $fmt = fn (Carbon $d) => sprintf('%s, %d %s %d', $hari[$d->format('l')] ?? '', $d->day, $bulan[$d->month] ?? '', $d->year);
+
+        return [
+            'sub_bidang' => $subBidang->load('bidang:id,name'),
+            'from' => $from,
+            'to' => $to,
+            'period_label' => $from->equalTo($to) ? $fmt($from) : ($fmt($from) . ' s.d. ' . $fmt($to)),
+            'items' => $items,
+            'by_loket' => $byLoket,
+            'by_jenis' => $byJenis,
+            'totals' => [
+                'items' => $items->count(),
+                'violations' => $totalViolations,
             ],
         ];
     }

@@ -19,8 +19,6 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
-        'unit_kerja',
-        'jabatan',
         'bidang_id',
         'default_sub_bidang_id',
         'default_loket_id',

@@ -106,7 +106,11 @@ class AktivitasController extends Controller
         ]);
 
         $user = $request->user();
-        $bidangId = $data['bidang_id'] ?? $user->bidang_id;
+        // Kunci ke penempatan user: non-admin tidak bisa mengganti bidang/sub-bidang.
+        $bidangId = $user->bidang_id ?: ($data['bidang_id'] ?? null);
+        if ($user->default_sub_bidang_id) {
+            $data['sub_bidang_id'] = $user->default_sub_bidang_id;
+        }
 
         $title = $this->titleForBidang($bidangId, $data['report_date']);
 
@@ -197,8 +201,14 @@ class AktivitasController extends Controller
             ? \Illuminate\Support\Carbon::parse($data['report_date'])->format('Y-m-d')
             : $currentDateStr;
 
+        $user = $request->user();
+        // Kunci ke penempatan user: non-admin tidak bisa mengganti bidang/sub-bidang.
+        if ($user->default_sub_bidang_id) {
+            $data['sub_bidang_id'] = $user->default_sub_bidang_id;
+        }
+
         $newCategoryId = (int) ($data['category_id'] ?? $aktivita->category_id);
-        $newBidangId = $data['bidang_id'] ?? $currentReport->bidang_id ?? $request->user()->bidang_id;
+        $newBidangId = $user->bidang_id ?: ($data['bidang_id'] ?? $currentReport->bidang_id);
 
         $newTitle = $this->titleForBidang($newBidangId, $newDateStr);
 
