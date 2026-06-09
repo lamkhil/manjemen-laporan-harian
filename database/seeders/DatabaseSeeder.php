@@ -39,15 +39,17 @@ class DatabaseSeeder extends Seeder
                 'name' => 'Petugas DPMPTSP',
                 'nip' => '198505152010012003',
                 'password' => Hash::make('user123'),
-                'role' => 'user',
+                'role' => 'staff',
                 'unit_kerja' => 'DPMPTSP Kota Surabaya',
                 'jabatan' => 'Petugas Klinik Investasi',
             ]
         );
 
-        $this->call(BidangSeeder::class);
-        $this->call(LokasiSeeder::class);
+        // Urutan penting: kategori & bidang dulu, lalu sub-bidang, lalu jenis layanan.
         $this->call(CategorySeeder::class);
+        $this->call(BidangSeeder::class);
+        $this->call(SubBidangSeeder::class);
+        $this->call(JenisLayananSeeder::class);
         $this->call(DemoPelayananSeeder::class);
     }
 }

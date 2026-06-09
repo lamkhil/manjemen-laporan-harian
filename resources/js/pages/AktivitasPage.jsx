@@ -176,7 +176,7 @@ export default function AktivitasPage() {
                       ) : (
                         <div className="text-xs text-slate-600 whitespace-pre-line">{it.notes || '-'}</div>
                       )}
-                      <div className="text-xs text-slate-400 mt-1">{it.lokasi?.name}{it.loket?.name ? ' · ' + it.loket.name : ''}</div>
+                      <div className="text-xs text-slate-400 mt-1">{it.sub_bidang?.name}{it.loket?.name ? ' · ' + it.loket.name : ''}</div>
                     </td>
                     <td className="p-2 text-xs">
                       {it.complaint && <div><b>Aduan:</b> {it.complaint}</div>}

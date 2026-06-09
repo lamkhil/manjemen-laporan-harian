@@ -4,7 +4,7 @@ services:
     ports:
       - "${APP_PORT:-8000}:80"
     environment:
-      APP_NAME: "Laporan Harian"
+      APP_NAME: "LaporCak"
       APP_ENV: production
       APP_DEBUG: "false"
       APP_URL: "http://localhost:${APP_PORT:-8000}"

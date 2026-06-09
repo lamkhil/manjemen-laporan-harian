@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
-import { logout, getStoredUser } from '../api/auth'
+import { logout, getStoredUser, isAdmin, canManageMaster, roleLabel } from '../api/auth'
 
 export default function Layout() {
   const navigate = useNavigate()
@@ -31,18 +31,23 @@ export default function Layout() {
       isActive ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100'
     }`
 
+  const admin = isAdmin(user)
+  const canManage = canManageMaster(user)
+
   const navLinks = (
     <>
-      <NavLink to="/dashboard" className={navCls}>📊 Dashboard</NavLink>
+      <NavLink to="/dashboard" className={navCls}>📊 Beranda</NavLink>
       <NavLink to="/aktivitas" className={navCls}>✏️ Aktivitas</NavLink>
-      <NavLink to="/categories" className={navCls}>🏷️ Kategori</NavLink>
-      {user?.role === 'admin' && <>
-        <NavLink to="/bidangs" className={navCls}>🏛️ Bidang</NavLink>
-        <NavLink to="/jenis-layanans" className={navCls}>🛎️ Jenis Layanan</NavLink>
-        <NavLink to="/lokasis" className={navCls}>📍 Lokasi</NavLink>
-        <NavLink to="/lokets" className={navCls}>🪟 Loket</NavLink>
-        <NavLink to="/users" className={navCls}>👥 Pegawai</NavLink>
+      {admin && <>
+        <NavLink to="/categories" className={navCls}>🏷️ Kategori</NavLink>
+        <NavLink to="/bidangs" className={navCls}>🏛️ Unit</NavLink>
       </>}
+      {canManage && <>
+        <NavLink to="/jenis-layanans" className={navCls}>🛎️ Jenis Layanan</NavLink>
+        <NavLink to="/sub-bidangs" className={navCls}>📍 Sub Bidang</NavLink>
+        <NavLink to="/lokets" className={navCls}>🪟 Loket</NavLink>
+      </>}
+      {admin && <NavLink to="/users" className={navCls}>👥 Pegawai</NavLink>}
     </>
   )
 
@@ -51,7 +56,7 @@ export default function Layout() {
       {/* Desktop sidebar */}
       <aside className="w-60 bg-white border-r border-slate-200 hidden md:flex md:flex-col">
         <div className="px-4 py-5 border-b border-slate-200">
-          <div className="font-bold text-brand-700">Laporan Harian</div>
+          <div className="font-bold text-brand-700">LaporCak</div>
           <div className="text-xs text-slate-500">DPMPTSP Surabaya</div>
         </div>
         <nav className="p-3 space-y-1 flex-1">
@@ -59,7 +64,7 @@ export default function Layout() {
         </nav>
         <div className="p-3 border-t border-slate-200">
           <div className="text-xs text-slate-500 mb-1">{user?.name}</div>
-          <div className="text-xs text-slate-400 mb-2">{user?.role === 'admin' ? 'Administrator' : 'User'}</div>
+          <div className="text-xs text-slate-400 mb-2">{roleLabel(user?.role)}</div>
           <button onClick={handleLogout} className="btn-ghost w-full text-xs">Logout</button>
         </div>
       </aside>
@@ -81,7 +86,7 @@ export default function Layout() {
       >
         <div className="px-4 py-5 border-b border-slate-200 flex items-center justify-between">
           <div>
-            <div className="font-bold text-brand-700">Laporan Harian</div>
+            <div className="font-bold text-brand-700">LaporCak</div>
             <div className="text-xs text-slate-500">DPMPTSP Surabaya</div>
           </div>
           <button
@@ -100,7 +105,7 @@ export default function Layout() {
         </nav>
         <div className="p-3 border-t border-slate-200">
           <div className="text-xs text-slate-500 mb-1">{user?.name}</div>
-          <div className="text-xs text-slate-400 mb-2">{user?.role === 'admin' ? 'Administrator' : 'User'}</div>
+          <div className="text-xs text-slate-400 mb-2">{roleLabel(user?.role)}</div>
           <button onClick={handleLogout} className="btn-ghost w-full text-xs">Logout</button>
         </div>
       </aside>
@@ -118,7 +123,7 @@ export default function Layout() {
               <line x1="3" y1="18" x2="21" y2="18"></line>
             </svg>
           </button>
-          <div className="font-bold text-brand-700">Laporan Harian</div>
+          <div className="font-bold text-brand-700">LaporCak</div>
           <button onClick={handleLogout} className="text-xs text-red-600">Logout</button>
         </header>
         <div className="p-4 md:p-6 max-w-7xl mx-auto">

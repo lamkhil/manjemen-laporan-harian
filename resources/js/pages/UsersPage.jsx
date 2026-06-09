@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, apiBase } from '../api/client'
-import { getStoredUser } from '../api/auth'
+import { getStoredUser, isAdmin as isAdminFn, roleLabel } from '../api/auth'
 
-const empty = { name: '', nip: '', email: '', password: '', role: 'user', unit_kerja: '', jabatan: '', bidang_id: '', default_lokasi_id: '', default_loket_id: '' }
+const empty = { name: '', nip: '', email: '', password: '', role: 'staff', unit_kerja: '', jabatan: '', bidang_id: '', default_sub_bidang_id: '', default_loket_id: '' }
+
+const ROLE_OPTIONS = [
+  ['staff', 'Staff'],
+  ['koordinator_bidang', 'Koordinator Bidang'],
+  ['koordinator_subbidang', 'Koordinator Sub Bidang'],
+  ['admin', 'Administrator'],
+]
 
 export default function UsersPage() {
   const me = getStoredUser()
-  const isAdmin = me?.role === 'admin'
+  const isAdmin = isAdminFn(me)
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -15,7 +22,7 @@ export default function UsersPage() {
   const [search, setSearch] = useState('')
   const [importing, setImporting] = useState(false)
   const [importResult, setImportResult] = useState(null)
-  const [lokasis, setLokasis] = useState([])
+  const [subBidangs, setSubBidangs] = useState([])
   const [lokets, setLokets] = useState([])
   const [bidangs, setBidangs] = useState([])
   const fileRef = useRef(null)
@@ -30,11 +37,11 @@ export default function UsersPage() {
 
   async function loadMaster() {
     const [a, b, c] = await Promise.all([
-      api.get('/lokasis', { params: { active_only: 1 } }),
+      api.get('/sub-bidangs', { params: { active_only: 1 } }),
       api.get('/lokets', { params: { active_only: 1 } }),
       api.get('/bidangs', { params: { active_only: 1 } }),
     ])
-    setLokasis(a.data); setLokets(b.data); setBidangs(c.data)
+    setSubBidangs(a.data); setLokets(b.data); setBidangs(c.data)
   }
 
   useEffect(() => { if (isAdmin) { load(); loadMaster() } }, [search])
@@ -51,7 +58,7 @@ export default function UsersPage() {
       ...u,
       password: '',
       bidang_id: u.bidang_id || '',
-      default_lokasi_id: u.default_lokasi_id || '',
+      default_sub_bidang_id: u.default_sub_bidang_id || '',
       default_loket_id: u.default_loket_id || '',
     })
     setError('')
@@ -66,7 +73,7 @@ export default function UsersPage() {
       if (!payload.password) delete payload.password
       if (!payload.email) payload.email = null
       payload.bidang_id = payload.bidang_id || null
-      payload.default_lokasi_id = payload.default_lokasi_id || null
+      payload.default_sub_bidang_id = payload.default_sub_bidang_id || null
       payload.default_loket_id = payload.default_loket_id || null
       if (editing === 'new') await api.post('/users', payload)
       else await api.patch(`/users/${editing}`, payload)
@@ -79,8 +86,8 @@ export default function UsersPage() {
     }
   }
 
-  const filteredLokets = form.default_lokasi_id
-    ? lokets.filter(l => !l.lokasi_id || l.lokasi_id === +form.default_lokasi_id)
+  const filteredLokets = form.default_sub_bidang_id
+    ? lokets.filter(l => !l.sub_bidang_id || l.sub_bidang_id === +form.default_sub_bidang_id)
     : lokets
 
   async function remove(id) {
@@ -183,9 +190,10 @@ export default function UsersPage() {
             <div>
               <label className="label">Role</label>
               <select className="input" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-                <option value="user">User</option>
-                <option value="admin">Admin</option>
+                {ROLE_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
+              {form.role === 'koordinator_bidang' && <p className="text-xs text-slate-400 mt-1">Wajib pilih Bidang di bawah.</p>}
+              {form.role === 'koordinator_subbidang' && <p className="text-xs text-slate-400 mt-1">Wajib pilih Default Sub Bidang di bawah.</p>}
             </div>
             <div>
               <label className="label">Unit Kerja</label>
@@ -203,10 +211,10 @@ export default function UsersPage() {
               </select>
             </div>
             <div>
-              <label className="label">Default Lokasi</label>
-              <select className="input" value={form.default_lokasi_id || ''} onChange={(e) => setForm({ ...form, default_lokasi_id: e.target.value, default_loket_id: '' })}>
+              <label className="label">Default Sub Bidang</label>
+              <select className="input" value={form.default_sub_bidang_id || ''} onChange={(e) => setForm({ ...form, default_sub_bidang_id: e.target.value, default_loket_id: '' })}>
                 <option value="">— Tidak ada —</option>
-                {lokasis.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+                {subBidangs.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
               </select>
             </div>
             <div>
@@ -234,7 +242,7 @@ export default function UsersPage() {
               <th className="text-left p-3">Email</th>
               <th className="text-left p-3">Role</th>
               <th className="text-left p-3">Unit/Jabatan</th>
-              <th className="text-left p-3">Lokasi/Loket</th>
+              <th className="text-left p-3">Sub Bidang/Loket</th>
               <th className="p-3"></th>
             </tr>
           </thead>
@@ -246,13 +254,15 @@ export default function UsersPage() {
                 <td className="p-3 font-mono text-xs">{u.nip || '-'}</td>
                 <td className="p-3 font-medium">{u.name}</td>
                 <td className="p-3 text-slate-600">{u.email || '-'}</td>
-                <td className="p-3">{u.role === 'admin' ? <span className="pill bg-violet-100 text-violet-700">admin</span> : <span className="pill bg-slate-100">user</span>}</td>
+                <td className="p-3">{u.role === 'admin'
+                  ? <span className="pill bg-violet-100 text-violet-700">{roleLabel(u.role)}</span>
+                  : <span className="pill bg-slate-100">{roleLabel(u.role)}</span>}</td>
                 <td className="p-3 text-slate-600">
                   <div>{u.unit_kerja}</div>
                   <div className="text-xs text-slate-400">{u.jabatan}</div>
                 </td>
                 <td className="p-3 text-slate-600 text-xs">
-                  <div>{u.default_lokasi?.name || '-'}</div>
+                  <div>{u.default_sub_bidang?.name || '-'}</div>
                   <div className="text-slate-400">{u.default_loket?.name || '-'}</div>
                 </td>
                 <td className="p-3 text-right whitespace-nowrap">

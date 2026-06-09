@@ -11,6 +11,8 @@ class JenisLayanan extends Model
 
     protected $fillable = [
         'bidang_id',
+        'sub_bidang_id',
+        'category_id',
         'name',
         'description',
         'is_active',
@@ -28,5 +30,15 @@ class JenisLayanan extends Model
     public function bidang(): BelongsTo
     {
         return $this->belongsTo(Bidang::class);
+    }
+
+    public function subBidang(): BelongsTo
+    {
+        return $this->belongsTo(SubBidang::class);
+    }
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
     }
 }

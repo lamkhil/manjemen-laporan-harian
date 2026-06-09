@@ -4,17 +4,31 @@ import DashboardPage from './pages/DashboardPage'
 import CategoriesPage from './pages/CategoriesPage'
 import BidangPage from './pages/BidangPage'
 import JenisLayananPage from './pages/JenisLayananPage'
-import LokasiPage from './pages/LokasiPage'
+import SubBidangPage from './pages/SubBidangPage'
 import LoketPage from './pages/LoketPage'
 import UsersPage from './pages/UsersPage'
 import AktivitasPage from './pages/AktivitasPage'
 import AktivitasEditPage from './pages/AktivitasEditPage'
 import ReportPrintPage from './pages/ReportPrintPage'
 import Layout from './components/Layout'
-import { getToken } from './api/auth'
+import { getToken, getStoredUser, isAdmin, canManageMaster } from './api/auth'
 
 function Protected({ children }) {
   if (!getToken()) return <Navigate to="/login" replace />
+  return children
+}
+
+// Hanya admin penuh (kategori, unit/bidang, pegawai).
+function AdminRoute({ children }) {
+  if (!getToken()) return <Navigate to="/login" replace />
+  if (!isAdmin(getStoredUser())) return <Navigate to="/aktivitas" replace />
+  return children
+}
+
+// Admin + koordinator (jenis layanan, sub bidang, loket).
+function ManageRoute({ children }) {
+  if (!getToken()) return <Navigate to="/login" replace />
+  if (!canManageMaster(getStoredUser())) return <Navigate to="/aktivitas" replace />
   return children
 }
 
@@ -26,12 +40,12 @@ export default function App() {
       <Route element={<Protected><Layout /></Protected>}>
         <Route path="/" element={<Navigate to="/aktivitas" replace />} />
         <Route path="/dashboard" element={<DashboardPage />} />
-        <Route path="/categories" element={<CategoriesPage />} />
-        <Route path="/bidangs" element={<BidangPage />} />
-        <Route path="/jenis-layanans" element={<JenisLayananPage />} />
-        <Route path="/lokasis" element={<LokasiPage />} />
-        <Route path="/lokets" element={<LoketPage />} />
-        <Route path="/users" element={<UsersPage />} />
+        <Route path="/categories" element={<AdminRoute><CategoriesPage /></AdminRoute>} />
+        <Route path="/bidangs" element={<AdminRoute><BidangPage /></AdminRoute>} />
+        <Route path="/users" element={<AdminRoute><UsersPage /></AdminRoute>} />
+        <Route path="/jenis-layanans" element={<ManageRoute><JenisLayananPage /></ManageRoute>} />
+        <Route path="/sub-bidangs" element={<ManageRoute><SubBidangPage /></ManageRoute>} />
+        <Route path="/lokets" element={<ManageRoute><LoketPage /></ManageRoute>} />
         <Route path="/aktivitas" element={<AktivitasPage />} />
         <Route path="/aktivitas/new" element={<AktivitasEditPage />} />
         <Route path="/aktivitas/:id" element={<AktivitasEditPage />} />

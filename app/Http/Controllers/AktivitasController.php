@@ -20,7 +20,7 @@ class AktivitasController extends Controller
         $q = ReportItem::query()
             ->with([
                 'category:id,name,color,is_violation,is_service',
-                'lokasi:id,name',
+                'subBidang:id,name',
                 'loket:id,name',
                 'jenisLayanan:id,name',
                 'photos',
@@ -72,7 +72,7 @@ class AktivitasController extends Controller
         $this->authorizeAccess($request, $aktivita);
 
         $aktivita->load([
-            'category', 'lokasi:id,name', 'loket:id,name', 'jenisLayanan:id,name', 'photos',
+            'category', 'subBidang:id,name', 'loket:id,name', 'jenisLayanan:id,name', 'photos',
             'report:id,user_id,bidang_id,report_date,title,status,notes,time_start,time_end,violations_count',
             'report.user:id,name', 'report.bidang:id,name',
         ]);
@@ -89,7 +89,7 @@ class AktivitasController extends Controller
             'time' => 'nullable|date_format:H:i',
             'location' => 'nullable|string|max:255',
             'notes' => 'nullable|string',
-            'lokasi_id' => 'nullable|exists:lokasis,id',
+            'sub_bidang_id' => 'nullable|exists:sub_bidangs,id',
             'loket_id' => 'nullable|exists:lokets,id',
             'jenis_layanan_id' => 'nullable|exists:jenis_layanans,id',
             'nib' => 'nullable|string|max:64',
@@ -143,7 +143,7 @@ class AktivitasController extends Controller
         });
 
         $itemData = collect($data)->only([
-            'category_id', 'time', 'location', 'notes', 'lokasi_id', 'loket_id', 'jenis_layanan_id',
+            'category_id', 'time', 'location', 'notes', 'sub_bidang_id', 'loket_id', 'jenis_layanan_id',
             'nib', 'applicant_name', 'gender', 'company', 'company_address', 'phone', 'email',
             'purpose', 'complaint', 'solution',
         ])->toArray();
@@ -153,7 +153,7 @@ class AktivitasController extends Controller
         $item = ReportItem::create($itemData);
 
         return response()->json(
-            $item->load(['category', 'lokasi:id,name', 'loket:id,name', 'jenisLayanan:id,name', 'photos', 'report:id,report_date,bidang_id,violations_count', 'report.bidang:id,name']),
+            $item->load(['category', 'subBidang:id,name', 'loket:id,name', 'jenisLayanan:id,name', 'photos', 'report:id,report_date,bidang_id,violations_count', 'report.bidang:id,name']),
             201
         );
     }
@@ -169,7 +169,7 @@ class AktivitasController extends Controller
             'time' => 'nullable|date_format:H:i',
             'location' => 'nullable|string|max:255',
             'notes' => 'nullable|string',
-            'lokasi_id' => 'nullable|exists:lokasis,id',
+            'sub_bidang_id' => 'nullable|exists:sub_bidangs,id',
             'loket_id' => 'nullable|exists:lokets,id',
             'jenis_layanan_id' => 'nullable|exists:jenis_layanans,id',
             'nib' => 'nullable|string|max:64',
@@ -249,7 +249,7 @@ class AktivitasController extends Controller
         }
 
         $patch = collect($data)->only([
-            'time', 'location', 'notes', 'lokasi_id', 'loket_id', 'jenis_layanan_id',
+            'time', 'location', 'notes', 'sub_bidang_id', 'loket_id', 'jenis_layanan_id',
             'nib', 'applicant_name', 'gender', 'company', 'company_address', 'phone', 'email',
             'purpose', 'complaint', 'solution',
         ])->toArray();
@@ -259,7 +259,7 @@ class AktivitasController extends Controller
         $aktivita->fill($patch)->save();
 
         return response()->json(
-            $aktivita->fresh()->load(['category', 'lokasi:id,name', 'loket:id,name', 'jenisLayanan:id,name', 'photos', 'report:id,report_date,bidang_id,violations_count', 'report.bidang:id,name'])
+            $aktivita->fresh()->load(['category', 'subBidang:id,name', 'loket:id,name', 'jenisLayanan:id,name', 'photos', 'report:id,report_date,bidang_id,violations_count', 'report.bidang:id,name'])
         );
     }
 

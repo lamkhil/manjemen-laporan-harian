@@ -58,7 +58,7 @@ class ReportController extends Controller
             'category:id,name,color,is_service',
             'bidang:id,name',
             'items.category',
-            'items.lokasi:id,name',
+            'items.subBidang:id,name',
             'items.loket:id,name',
             'items.jenisLayanan:id,name',
             'items.photos',
@@ -141,7 +141,7 @@ class ReportController extends Controller
             'location' => 'nullable|string|max:255',
             'notes' => 'nullable|string',
             'sort_order' => 'nullable|integer',
-            'lokasi_id' => 'nullable|exists:lokasis,id',
+            'sub_bidang_id' => 'nullable|exists:sub_bidangs,id',
             'loket_id' => 'nullable|exists:lokets,id',
             'jenis_layanan_id' => 'nullable|exists:jenis_layanans,id',
             'nib' => 'nullable|string|max:64',
@@ -163,7 +163,7 @@ class ReportController extends Controller
 
         $item = ReportItem::create($data);
 
-        return response()->json($item->load(['category', 'lokasi:id,name', 'loket:id,name', 'jenisLayanan:id,name', 'photos']), 201);
+        return response()->json($item->load(['category', 'subBidang:id,name', 'loket:id,name', 'jenisLayanan:id,name', 'photos']), 201);
     }
 
     public function updateItem(Request $request, Report $report, ReportItem $item): JsonResponse
@@ -177,7 +177,7 @@ class ReportController extends Controller
             'location' => 'nullable|string|max:255',
             'notes' => 'nullable|string',
             'sort_order' => 'nullable|integer',
-            'lokasi_id' => 'nullable|exists:lokasis,id',
+            'sub_bidang_id' => 'nullable|exists:sub_bidangs,id',
             'loket_id' => 'nullable|exists:lokets,id',
             'jenis_layanan_id' => 'nullable|exists:jenis_layanans,id',
             'nib' => 'nullable|string|max:64',
@@ -194,7 +194,7 @@ class ReportController extends Controller
 
         $item->update($data);
 
-        return response()->json($item->load(['category', 'lokasi:id,name', 'loket:id,name', 'jenisLayanan:id,name', 'photos']));
+        return response()->json($item->load(['category', 'subBidang:id,name', 'loket:id,name', 'jenisLayanan:id,name', 'photos']));
     }
 
     public function destroyItem(Request $request, Report $report, ReportItem $item): JsonResponse

@@ -3,21 +3,49 @@
 namespace App\Http\Controllers;
 
 use App\Models\JenisLayanan;
+use App\Models\SubBidang;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class JenisLayananController extends Controller
 {
+    protected array $eager = ['bidang:id,name', 'subBidang:id,name,bidang_id', 'category:id,name,color'];
+
     public function index(Request $request): JsonResponse
     {
-        $q = JenisLayanan::query()->with('bidang:id,name')->orderBy('sort_order')->orderBy('name');
+        $q = JenisLayanan::query()->with($this->eager)->orderBy('sort_order')->orderBy('name');
 
         if ($request->boolean('active_only')) {
             $q->where('is_active', true);
         }
-        if ($bid = $request->integer('bidang_id')) {
-            $q->where('bidang_id', $bid);
+
+        $bid = $request->integer('bidang_id');
+        $sub = $request->integer('sub_bidang_id');
+
+        if ($request->boolean('form')) {
+            // Untuk form aktivitas: gabungan GLOBAL + per-BIDANG + spesifik SUB-BIDANG.
+            $q->where(function ($w) use ($bid, $sub) {
+                $w->where(fn ($g) => $g->whereNull('bidang_id')->whereNull('sub_bidang_id'));
+                if ($bid) {
+                    $w->orWhere(fn ($b) => $b->where('bidang_id', $bid)->whereNull('sub_bidang_id'));
+                }
+                if ($sub) {
+                    $w->orWhere('sub_bidang_id', $sub);
+                }
+            });
+        } else {
+            if ($bid) {
+                $q->where('bidang_id', $bid);
+            }
+            if ($sub) {
+                $q->where('sub_bidang_id', $sub);
+            }
+            if ($request->boolean('mine')) {
+                $this->scopeToUser($q, $request->user());
+            }
         }
+
         if ($s = $request->string('search')->toString()) {
             $q->where('name', 'ilike', '%' . $s . '%');
         }
@@ -27,49 +55,131 @@ class JenisLayananController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $this->authorizeAdmin($request);
+        $this->authorizeManageMaster($request);
 
         $data = $request->validate([
-            'bidang_id' => 'required|exists:bidangs,id',
+            'bidang_id' => 'nullable|exists:bidangs,id',
+            'sub_bidang_id' => 'nullable|exists:sub_bidangs,id',
+            'category_id' => 'nullable|exists:categories,id',
             'name' => 'required|string|max:255',
             'description' => 'nullable|string|max:255',
             'is_active' => 'boolean',
             'sort_order' => 'integer',
         ]);
 
+        $data = $this->normalizeScope($request->user(), $data);
+        $this->assertCanManageData($request->user(), $data);
+
         $row = JenisLayanan::create($data);
 
-        return response()->json($row->load('bidang:id,name'), 201);
+        return response()->json($row->load($this->eager), 201);
     }
 
     public function update(Request $request, JenisLayanan $jenisLayanan): JsonResponse
     {
-        $this->authorizeAdmin($request);
+        $this->authorizeManageMaster($request);
+        $this->assertCanManageRecord($request->user(), $jenisLayanan);
 
         $data = $request->validate([
-            'bidang_id' => 'sometimes|exists:bidangs,id',
+            'bidang_id' => 'nullable|exists:bidangs,id',
+            'sub_bidang_id' => 'nullable|exists:sub_bidangs,id',
+            'category_id' => 'nullable|exists:categories,id',
             'name' => 'sometimes|string|max:255',
             'description' => 'nullable|string|max:255',
             'is_active' => 'boolean',
             'sort_order' => 'integer',
         ]);
 
+        if (! $request->user()->isAdmin()) {
+            // Koordinator tidak boleh memindah cakupan.
+            unset($data['bidang_id'], $data['sub_bidang_id']);
+        } elseif (array_key_exists('sub_bidang_id', $data) && ! empty($data['sub_bidang_id'])) {
+            $data['bidang_id'] = SubBidang::find($data['sub_bidang_id'])?->bidang_id;
+        }
+
         $jenisLayanan->update($data);
 
-        return response()->json($jenisLayanan->load('bidang:id,name'));
+        return response()->json($jenisLayanan->load($this->eager));
     }
 
     public function destroy(Request $request, JenisLayanan $jenisLayanan): JsonResponse
     {
-        $this->authorizeAdmin($request);
+        $this->authorizeManageMaster($request);
+        $this->assertCanManageRecord($request->user(), $jenisLayanan);
 
         $jenisLayanan->delete();
 
         return response()->json(['message' => 'deleted']);
     }
 
-    protected function authorizeAdmin(Request $request): void
+    /**
+     * Turunkan/paksa cakupan sesuai role sebelum disimpan.
+     */
+    protected function normalizeScope(User $user, array $data): array
     {
-        abort_unless($request->user()?->isAdmin(), 403, 'Hanya admin yang dapat mengubah jenis layanan.');
+        if ($user->isKoordinatorSubbidang()) {
+            $data['sub_bidang_id'] = $user->default_sub_bidang_id;
+        }
+        if (! empty($data['sub_bidang_id'])) {
+            // Sub-bidang menentukan bidang induknya.
+            $data['bidang_id'] = SubBidang::find($data['sub_bidang_id'])?->bidang_id;
+        } elseif ($user->isKoordinatorBidang()) {
+            $data['bidang_id'] = $user->bidang_id;
+        }
+
+        return $data;
+    }
+
+    protected function scopeToUser($q, User $user): void
+    {
+        if ($user->isKoordinatorBidang()) {
+            $bid = $user->bidang_id;
+            $q->where(function ($w) use ($bid) {
+                $w->where('bidang_id', $bid)
+                    ->orWhereHas('subBidang', fn ($s) => $s->where('bidang_id', $bid));
+            });
+        } elseif ($user->isKoordinatorSubbidang()) {
+            $q->where('sub_bidang_id', $user->default_sub_bidang_id);
+        }
+    }
+
+    protected function assertCanManageData(User $user, array $data): void
+    {
+        if ($user->isAdmin()) {
+            return;
+        }
+        $bid = $data['bidang_id'] ?? null;
+        $sub = $data['sub_bidang_id'] ?? null;
+        if ($user->isKoordinatorBidang()) {
+            abort_unless($bid && $bid == $user->bidang_id, 403, 'Di luar bidang Anda.');
+
+            return;
+        }
+        if ($user->isKoordinatorSubbidang()) {
+            abort_unless($sub && $sub == $user->default_sub_bidang_id, 403, 'Bukan sub-bidang Anda.');
+
+            return;
+        }
+        abort(403);
+    }
+
+    protected function assertCanManageRecord(User $user, JenisLayanan $jl): void
+    {
+        if ($user->isAdmin()) {
+            return;
+        }
+        if ($user->isKoordinatorBidang()) {
+            $ok = $jl->bidang_id == $user->bidang_id
+                || ($jl->sub_bidang_id && optional($jl->subBidang)->bidang_id == $user->bidang_id);
+            abort_unless($ok, 403, 'Di luar bidang Anda.');
+
+            return;
+        }
+        if ($user->isKoordinatorSubbidang()) {
+            abort_unless($jl->sub_bidang_id == $user->default_sub_bidang_id, 403, 'Bukan sub-bidang Anda.');
+
+            return;
+        }
+        abort(403);
     }
 }

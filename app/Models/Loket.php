@@ -11,7 +11,7 @@ class Loket extends Model
 
     protected $fillable = [
         'name',
-        'lokasi_id',
+        'sub_bidang_id',
         'description',
         'is_active',
         'sort_order',
@@ -25,8 +25,8 @@ class Loket extends Model
         ];
     }
 
-    public function lokasi(): BelongsTo
+    public function subBidang(): BelongsTo
     {
-        return $this->belongsTo(Lokasi::class);
+        return $this->belongsTo(SubBidang::class);
     }
 }

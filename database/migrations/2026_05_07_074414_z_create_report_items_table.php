@@ -14,7 +14,7 @@ return new class extends Migration
             $table->foreignId('category_id')->constrained()->restrictOnDelete();
             $table->time('time')->nullable();
             $table->string('location');
-            $table->text('notes')->nullable();
+            $table->longText('notes')->nullable();
             $table->integer('sort_order')->default(0);
             $table->timestamps();
 

@@ -9,8 +9,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {
-            $table->foreignId('default_lokasi_id')->nullable()->after('jabatan')->constrained('lokasis')->nullOnDelete();
-            $table->foreignId('default_loket_id')->nullable()->after('default_lokasi_id')->constrained('lokets')->nullOnDelete();
+            $table->foreignId('default_sub_bidang_id')->nullable()->after('jabatan')->constrained('sub_bidangs')->nullOnDelete();
+            $table->foreignId('default_loket_id')->nullable()->after('default_sub_bidang_id')->constrained('lokets')->nullOnDelete();
         });
     }
 
@@ -18,7 +18,7 @@ return new class extends Migration
     {
         Schema::table('users', function (Blueprint $table) {
             $table->dropConstrainedForeignId('default_loket_id');
-            $table->dropConstrainedForeignId('default_lokasi_id');
+            $table->dropConstrainedForeignId('default_sub_bidang_id');
         });
     }
 };

@@ -42,7 +42,7 @@ class ReportPdfController extends Controller
             'user',
             'category',
             'items.category',
-            'items.lokasi:id,name',
+            'items.subBidang:id,name',
             'items.loket:id,name',
             'items.photos',
         ]);
@@ -178,7 +178,7 @@ class ReportPdfController extends Controller
                 'category:id,name,is_service,is_violation',
                 'items.category',
                 'items.loket:id,name',
-                'items.lokasi:id,name',
+                'items.subBidang:id,name',
                 'items.jenisLayanan:id,name',
                 'items.photos',
             ])
@@ -254,7 +254,7 @@ class ReportPdfController extends Controller
                 'category:id,name,is_service,is_violation',
                 'items.category',
                 'items.loket:id,name',
-                'items.lokasi:id,name',
+                'items.subBidang:id,name',
                 'items.jenisLayanan:id,name',
                 'items.photos',
             ])

@@ -5,8 +5,8 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BidangController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\JenisLayananController;
-use App\Http\Controllers\LokasiController;
 use App\Http\Controllers\LoketController;
+use App\Http\Controllers\SubBidangController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReportPdfController;
 use App\Http\Controllers\StatsController;
@@ -50,10 +50,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('aktivitas/{aktivita}/photos', [AktivitasController::class, 'uploadPhoto']);
     Route::delete('aktivitas/{aktivita}/photos/{photo}', [AktivitasController::class, 'deletePhoto']);
 
-    Route::get('lokasis', [LokasiController::class, 'index']);
-    Route::post('lokasis', [LokasiController::class, 'store']);
-    Route::patch('lokasis/{lokasi}', [LokasiController::class, 'update']);
-    Route::delete('lokasis/{lokasi}', [LokasiController::class, 'destroy']);
+    Route::get('sub-bidangs', [SubBidangController::class, 'index']);
+    Route::post('sub-bidangs', [SubBidangController::class, 'store']);
+    Route::patch('sub-bidangs/{sub_bidang}', [SubBidangController::class, 'update']);
+    Route::delete('sub-bidangs/{sub_bidang}', [SubBidangController::class, 'destroy']);
 
     Route::get('lokets', [LoketController::class, 'index']);
     Route::post('lokets', [LoketController::class, 'store']);

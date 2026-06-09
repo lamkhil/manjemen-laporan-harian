@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import { getStoredUser } from '../api/auth'
+import DashboardCharts from '../components/DashboardCharts'
 
 function StatCard({ label, value, icon, tone = 'blue' }) {
   const tones = {
@@ -57,13 +58,12 @@ export default function DashboardPage() {
   const totalItems = data?.total_items || 0
   const pct = totalItems ? Math.round((violations / totalItems) * 100) : 0
   const top = data?.by_category?.[0]?.category?.name || '-'
-  const max = Math.max(1, ...(data?.by_category?.map(b => b.total) || [1]))
 
   return (
     <div className="space-y-5">
       <div className="flex flex-col md:flex-row md:items-end gap-3 md:justify-between">
         <div>
-          <h1 className="text-xl font-bold">Dashboard</h1>
+          <h1 className="text-xl font-bold">Beranda</h1>
           <p className="text-sm text-slate-500">Ringkasan laporan harian DPMPTSP.</p>
         </div>
         <div className="flex gap-2 items-end">
@@ -87,23 +87,9 @@ export default function DashboardPage() {
         <StatCard label="Periode" value={from === to ? from : `${from} → ${to}`} icon="📅" tone="pink" />
       </div>
 
-      <div className="card p-4">
-        <div className="font-semibold mb-3">Distribusi Jenis Kegiatan</div>
-        {loading && <div className="text-sm text-slate-500">Memuat…</div>}
-        {!loading && (data?.by_category?.length ? (
-          <div className="space-y-2">
-            {data.by_category.map((row) => (
-              <div key={row.category_id} className="grid grid-cols-12 items-center gap-2 text-sm">
-                <div className="col-span-4 truncate text-slate-700">{row.category?.name || '-'}</div>
-                <div className="col-span-7 bg-slate-100 rounded-md h-3 overflow-hidden">
-                  <div className="h-full rounded-md" style={{ width: `${(row.total / max) * 100}%`, background: row.category?.color || '#3b82f6' }} />
-                </div>
-                <div className="col-span-1 text-right font-semibold">{row.total}</div>
-              </div>
-            ))}
-          </div>
-        ) : <div className="text-sm text-slate-500">Belum ada data pada periode ini.</div>)}
-      </div>
+      {loading
+        ? <div className="card p-4 text-sm text-slate-500">Memuat grafik…</div>
+        : <DashboardCharts data={data} />}
 
       <div className="card overflow-hidden">
         <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between">

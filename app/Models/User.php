@@ -22,7 +22,7 @@ class User extends Authenticatable
         'unit_kerja',
         'jabatan',
         'bidang_id',
-        'default_lokasi_id',
+        'default_sub_bidang_id',
         'default_loket_id',
     ];
 
@@ -49,9 +49,9 @@ class User extends Authenticatable
         return $this->belongsTo(Bidang::class);
     }
 
-    public function defaultLokasi(): BelongsTo
+    public function defaultSubBidang(): BelongsTo
     {
-        return $this->belongsTo(Lokasi::class, 'default_lokasi_id');
+        return $this->belongsTo(SubBidang::class, 'default_sub_bidang_id');
     }
 
     public function defaultLoket(): BelongsTo
@@ -62,5 +62,23 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return $this->role === 'admin';
+    }
+
+    public function isKoordinatorBidang(): bool
+    {
+        return $this->role === 'koordinator_bidang';
+    }
+
+    public function isKoordinatorSubbidang(): bool
+    {
+        return $this->role === 'koordinator_subbidang';
+    }
+
+    /**
+     * Apakah user boleh mengelola master data (sebagian/penuh sesuai scope).
+     */
+    public function canManageMasterData(): bool
+    {
+        return in_array($this->role, ['admin', 'koordinator_bidang', 'koordinator_subbidang'], true);
     }
 }

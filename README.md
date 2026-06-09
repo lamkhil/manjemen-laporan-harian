@@ -1,4 +1,4 @@
-# Laporan Harian — DPMPTSP Kota Surabaya
+# LaporCak — DPMPTSP Kota Surabaya
 
 Aplikasi web untuk pencatatan **aktivitas/laporan harian pegawai** di lingkungan Dinas Penanaman Modal dan Pelayanan Terpadu Satu Pintu (DPMPTSP) Kota Surabaya. Pegawai mencatat aktivitas pelayanan harian (lengkap dengan kategori, lokasi, loket, jenis layanan, dan foto dokumentasi), lalu pimpinan dapat memantau ringkasan di dashboard serta mengunduh rekapitulasi dalam bentuk PDF.
 
@@ -84,7 +84,7 @@ php artisan key:generate
 Edit `.env`, sesuaikan minimal bagian berikut:
 
 ```env
-APP_NAME="Laporan Harian"
+APP_NAME="LaporCak"
 APP_URL=http://localhost:8000
 
 DB_CONNECTION=pgsql

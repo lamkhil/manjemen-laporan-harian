@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class UserController extends Controller
@@ -14,7 +15,7 @@ class UserController extends Controller
     {
         $this->authorizeAdmin($request);
 
-        $q = User::query()->with(['bidang:id,name', 'defaultLokasi:id,name', 'defaultLoket:id,name'])->orderBy('name');
+        $q = User::query()->with(['bidang:id,name', 'defaultSubBidang:id,name', 'defaultLoket:id,name'])->orderBy('name');
         if ($s = $request->string('search')->toString()) {
             $q->where(fn ($w) => $w->where('name', 'ilike', "%$s%")
                 ->orWhere('nip', 'ilike', "%$s%")
@@ -36,18 +37,18 @@ class UserController extends Controller
             'nip' => 'required|string|max:32|unique:users,nip',
             'email' => 'nullable|email|max:255|unique:users,email',
             'password' => 'required|string|min:6',
-            'role' => 'required|in:admin,user',
+            'role' => 'required|in:admin,koordinator_bidang,koordinator_subbidang,staff',
             'unit_kerja' => 'nullable|string|max:255',
             'jabatan' => 'nullable|string|max:255',
-            'bidang_id' => 'nullable|exists:bidangs,id',
-            'default_lokasi_id' => 'nullable|exists:lokasis,id',
+            'bidang_id' => ['nullable', 'exists:bidangs,id', Rule::requiredIf(fn () => $request->input('role') === 'koordinator_bidang')],
+            'default_sub_bidang_id' => ['nullable', 'exists:sub_bidangs,id', Rule::requiredIf(fn () => $request->input('role') === 'koordinator_subbidang')],
             'default_loket_id' => 'nullable|exists:lokets,id',
         ]);
 
         $data['password'] = Hash::make($data['password']);
         $user = User::create($data);
 
-        return response()->json($user->load(['bidang:id,name', 'defaultLokasi:id,name', 'defaultLoket:id,name']), 201);
+        return response()->json($user->load(['bidang:id,name', 'defaultSubBidang:id,name', 'defaultLoket:id,name']), 201);
     }
 
     public function update(Request $request, User $user): JsonResponse
@@ -59,11 +60,11 @@ class UserController extends Controller
             'nip' => 'sometimes|string|max:32|unique:users,nip,' . $user->id,
             'email' => 'nullable|email|max:255|unique:users,email,' . $user->id,
             'password' => 'nullable|string|min:6',
-            'role' => 'sometimes|in:admin,user',
+            'role' => 'sometimes|in:admin,koordinator_bidang,koordinator_subbidang,staff',
             'unit_kerja' => 'nullable|string|max:255',
             'jabatan' => 'nullable|string|max:255',
-            'bidang_id' => 'nullable|exists:bidangs,id',
-            'default_lokasi_id' => 'nullable|exists:lokasis,id',
+            'bidang_id' => ['nullable', 'exists:bidangs,id', Rule::requiredIf(fn () => $request->input('role') === 'koordinator_bidang')],
+            'default_sub_bidang_id' => ['nullable', 'exists:sub_bidangs,id', Rule::requiredIf(fn () => $request->input('role') === 'koordinator_subbidang')],
             'default_loket_id' => 'nullable|exists:lokets,id',
         ]);
 
@@ -75,7 +76,7 @@ class UserController extends Controller
 
         $user->update($data);
 
-        return response()->json($user->fresh()->load(['bidang:id,name', 'defaultLokasi:id,name', 'defaultLoket:id,name']));
+        return response()->json($user->fresh()->load(['bidang:id,name', 'defaultSubBidang:id,name', 'defaultLoket:id,name']));
     }
 
     public function destroy(Request $request, User $user): JsonResponse
@@ -129,17 +130,19 @@ class UserController extends Controller
                 $nip = preg_replace('/\s+/', '', (string) ($data['nip'] ?? ''));
                 $name = $data['nama'] ?? $data['name'] ?? null;
                 $password = $data['password'] ?? null;
-                $role = strtolower($data['role'] ?? 'user');
+                $role = strtolower($data['role'] ?? 'staff');
                 $email = $data['email'] ?? null;
 
                 if (! $nip || ! $name || ! $password) {
                     throw new \RuntimeException('NIP, Nama, dan Password wajib diisi.');
                 }
 
+                $allowedRoles = ['admin', 'koordinator_bidang', 'koordinator_subbidang', 'staff'];
+
                 $payload = [
                     'name' => $name,
                     'email' => $email ?: null,
-                    'role' => in_array($role, ['admin', 'user'], true) ? $role : 'user',
+                    'role' => in_array($role, $allowedRoles, true) ? $role : 'staff',
                     'unit_kerja' => $data['unit_kerja'] ?? $data['unit'] ?? null,
                     'jabatan' => $data['jabatan'] ?? null,
                     'password' => Hash::make($password),
@@ -171,19 +174,14 @@ class UserController extends Controller
     {
         $csv = "nip,nama,email,password,role,unit_kerja,jabatan\n"
             . "198001012005011001,Budi Hartono,budi@dpmptsp-surabaya.my.id,password123,admin,DPMPTSP Kota Surabaya,Kepala Bidang\n"
-            . "198505152010012003,Siti Rahayu,siti@dpmptsp-surabaya.my.id,password123,user,DPMPTSP Kota Surabaya,Petugas Klinik Investasi\n"
-            . "199003202012011004,Ahmad Yusuf,,password123,user,DPMPTSP Kota Surabaya,Petugas Loket Perizinan\n"
-            . "3578012345678901,Dewi Lestari,dewi@dpmptsp-surabaya.my.id,password123,user,DPMPTSP Kota Surabaya,Pegawai Kontrak\n";
+            . "198505152010012003,Siti Rahayu,siti@dpmptsp-surabaya.my.id,password123,koordinator_bidang,DPMPTSP Kota Surabaya,Koordinator Penanaman Modal\n"
+            . "199003202012011004,Ahmad Yusuf,,password123,staff,DPMPTSP Kota Surabaya,Petugas Loket Perizinan\n"
+            . "3578012345678901,Dewi Lestari,dewi@dpmptsp-surabaya.my.id,password123,staff,DPMPTSP Kota Surabaya,Pegawai Kontrak\n";
 
         return response()->streamDownload(
             fn () => print($csv),
             'contoh-import-pegawai.csv',
             ['Content-Type' => 'text/csv; charset=UTF-8']
         );
-    }
-
-    protected function authorizeAdmin(Request $request): void
-    {
-        abort_unless($request->user()?->isAdmin(), 403, 'Hanya admin yang dapat mengelola pengguna.');
     }
 }

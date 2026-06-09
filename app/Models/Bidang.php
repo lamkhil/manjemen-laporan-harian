@@ -40,6 +40,11 @@ class Bidang extends Model
         return $this->hasMany(JenisLayanan::class)->orderBy('sort_order')->orderBy('name');
     }
 
+    public function subBidangs(): HasMany
+    {
+        return $this->hasMany(SubBidang::class)->orderBy('sort_order')->orderBy('name');
+    }
+
     public function users(): HasMany
     {
         return $this->hasMany(User::class);

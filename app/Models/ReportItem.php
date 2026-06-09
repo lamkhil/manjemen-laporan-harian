@@ -11,7 +11,7 @@ class ReportItem extends Model
     protected $fillable = [
         'report_id',
         'category_id',
-        'lokasi_id',
+        'sub_bidang_id',
         'loket_id',
         'jenis_layanan_id',
         'time',
@@ -40,9 +40,9 @@ class ReportItem extends Model
         return $this->belongsTo(Category::class);
     }
 
-    public function lokasi(): BelongsTo
+    public function subBidang(): BelongsTo
     {
-        return $this->belongsTo(Lokasi::class);
+        return $this->belongsTo(SubBidang::class);
     }
 
     public function loket(): BelongsTo

@@ -6,6 +6,21 @@ export function getStoredUser() {
 
 export function getToken() { return localStorage.getItem('token') }
 
+const MANAGE_ROLES = ['admin', 'koordinator_bidang', 'koordinator_subbidang']
+
+export function isAdmin(user) { return user?.role === 'admin' }
+export function canManageMaster(user) { return MANAGE_ROLES.includes(user?.role) }
+
+export function roleLabel(role) {
+  return {
+    admin: 'Administrator',
+    koordinator_bidang: 'Koordinator Bidang',
+    koordinator_subbidang: 'Koordinator Sub Bidang',
+    staff: 'Staff',
+    user: 'Staff',
+  }[role] || 'Staff'
+}
+
 export async function login(nip, password) {
   const { data } = await api.post('/login', { nip, password })
   localStorage.setItem('token', data.token)

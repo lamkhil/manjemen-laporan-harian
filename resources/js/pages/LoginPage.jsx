@@ -39,7 +39,7 @@ export default function LoginPage() {
           <div className="mx-auto w-14 h-14 rounded-full bg-brand-900 grid place-items-center mb-3">
             <span className="text-amber-400 text-2xl font-bold">S</span>
           </div>
-          <h1 className="text-lg font-bold text-slate-800">Laporan Harian</h1>
+          <h1 className="text-lg font-bold text-slate-800">LaporCak</h1>
           <p className="text-xs text-slate-500">DPMPTSP Kota Surabaya</p>
         </div>
         <form onSubmit={onSubmit} className="space-y-3">

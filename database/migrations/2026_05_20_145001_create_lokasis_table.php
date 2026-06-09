@@ -8,7 +8,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('lokasis', function (Blueprint $table) {
+        // Sub Bidang (dulu "lokasi"): unit pelayanan di bawah sebuah Bidang/Unit.
+        // FK bidang_id ditambahkan di migrasi 2026_05_20_151002 (setelah tabel bidangs dibuat).
+        Schema::create('sub_bidangs', function (Blueprint $table) {
             $table->id();
             $table->string('name')->unique();
             $table->string('description')->nullable();
@@ -20,6 +22,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('lokasis');
+        Schema::dropIfExists('sub_bidangs');
     }
 };

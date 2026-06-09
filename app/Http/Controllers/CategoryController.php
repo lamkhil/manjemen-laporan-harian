@@ -81,9 +81,4 @@ class CategoryController extends Controller
 
         return response()->json(['message' => 'deleted']);
     }
-
-    protected function authorizeAdmin(Request $request): void
-    {
-        abort_unless($request->user()?->isAdmin(), 403, 'Hanya admin yang dapat mengubah kategori.');
-    }
 }

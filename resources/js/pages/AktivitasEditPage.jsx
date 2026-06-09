@@ -10,7 +10,7 @@ function emptyForm(me) {
     time: '',
     location: '',
     notes: '',
-    lokasi_id: me?.default_lokasi_id || '',
+    sub_bidang_id: me?.default_sub_bidang_id || '',
     loket_id: me?.default_loket_id || '',
     jenis_layanan_id: '',
     nib: '',
@@ -35,7 +35,7 @@ export default function AktivitasEditPage() {
   const [form, setForm] = useState(emptyForm(me))
   const [item, setItem] = useState(null)
   const [categories, setCategories] = useState([])
-  const [lokasis, setLokasis] = useState([])
+  const [subBidangs, setSubBidangs] = useState([])
   const [lokets, setLokets] = useState([])
   const [jenisLayanans, setJenisLayanans] = useState([])
   const [saving, setSaving] = useState(false)
@@ -45,11 +45,11 @@ export default function AktivitasEditPage() {
   async function loadMaster() {
     const [a, b, c, d] = await Promise.all([
       api.get('/categories', { params: { active_only: 1 } }),
-      api.get('/lokasis', { params: { active_only: 1 } }),
+      api.get('/sub-bidangs', { params: { active_only: 1 } }),
       api.get('/lokets', { params: { active_only: 1 } }),
       api.get('/jenis-layanans', { params: { active_only: 1 } }),
     ])
-    setCategories(a.data); setLokasis(b.data); setLokets(c.data); setJenisLayanans(d.data)
+    setCategories(a.data); setSubBidangs(b.data); setLokets(c.data); setJenisLayanans(d.data)
   }
 
   async function loadItem() {
@@ -64,7 +64,7 @@ export default function AktivitasEditPage() {
         time: (data.time || '').slice(0, 5),
         location: data.location || '',
         notes: data.notes || '',
-        lokasi_id: data.lokasi_id || '',
+        sub_bidang_id: data.sub_bidang_id || '',
         loket_id: data.loket_id || '',
         jenis_layanan_id: data.jenis_layanan_id || '',
         nib: data.nib || '',
@@ -90,18 +90,23 @@ export default function AktivitasEditPage() {
   const isService = !!selectedCat?.is_service
   const isViolation = !!selectedCat?.is_violation
 
-  const userBidangId = me?.bidang_id || null
-  const jenisLayananOptions = userBidangId
-    ? jenisLayanans.filter(j => j.bidang_id === +userBidangId)
-    : jenisLayanans
+  const userBidangId = me?.bidang_id ? +me.bidang_id : null
+  // Jenis Layanan = GLOBAL ∪ per-BIDANG (unit user) ∪ spesifik SUB-BIDANG terpilih.
+  const subId = form.sub_bidang_id ? +form.sub_bidang_id : null
+  const jenisLayananOptions = jenisLayanans.filter(j => {
+    const isGlobal = !j.bidang_id && !j.sub_bidang_id
+    const isBidang = userBidangId && j.bidang_id === userBidangId && !j.sub_bidang_id
+    const isSub = subId && j.sub_bidang_id === subId
+    return isGlobal || isBidang || isSub
+  })
 
-  function lokestForLokasi(lokasiId) {
-    if (!lokasiId) return lokets
-    return lokets.filter(l => l.lokasi_id === +lokasiId)
+  function lokestForSubBidang(subBidangId) {
+    if (!subBidangId) return lokets
+    return lokets.filter(l => l.sub_bidang_id === +subBidangId)
   }
 
-  const availableLokets = lokestForLokasi(form.lokasi_id)
-  const lokasiHasLokets = !!form.lokasi_id && availableLokets.length > 0
+  const availableLokets = lokestForSubBidang(form.sub_bidang_id)
+  const subBidangHasLokets = !!form.sub_bidang_id && availableLokets.length > 0
 
   async function save(e) {
     e?.preventDefault()
@@ -177,13 +182,13 @@ return (
           <>
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
               <div className="md:col-span-3">
-                <label className="label">Lokasi</label>
-                <select className="input" value={form.lokasi_id || ''} onChange={(e) => setForm({ ...form, lokasi_id: e.target.value, loket_id: '', location: '' })}>
+                <label className="label">Sub Bidang</label>
+                <select className="input" value={form.sub_bidang_id || ''} onChange={(e) => setForm({ ...form, sub_bidang_id: e.target.value, loket_id: '', location: '', jenis_layanan_id: '' })}>
                   <option value="">— Pilih —</option>
-                  {lokasis.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+                  {subBidangs.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
                 </select>
               </div>
-              {lokasiHasLokets ? (
+              {subBidangHasLokets ? (
                 <div className="md:col-span-3">
                   <label className="label">Loket</label>
                   <select className="input" value={form.loket_id || ''} onChange={(e) => setForm({ ...form, loket_id: e.target.value })}>
@@ -201,10 +206,16 @@ return (
                 <label className="label">Jenis Layanan</label>
                 <select className="input" value={form.jenis_layanan_id || ''} onChange={(e) => {
                   const jl = jenisLayananOptions.find(j => j.id === +e.target.value)
-                  setForm({ ...form, jenis_layanan_id: e.target.value, purpose: jl?.name || form.purpose })
+                  setForm({
+                    ...form,
+                    jenis_layanan_id: e.target.value,
+                    purpose: jl?.name || form.purpose,
+                    // Kategori ikut otomatis dari jenis layanan (bisa diubah manual).
+                    category_id: jl?.category_id || form.category_id,
+                  })
                 }}>
                   <option value="">— Pilih —</option>
-                  {jenisLayananOptions.map(j => <option key={j.id} value={j.id}>{j.name}</option>)}
+                  {jenisLayananOptions.map(j => <option key={j.id} value={j.id}>{j.name}{j.category ? ` · ${j.category.name}` : ''}</option>)}
                 </select>
               </div>
               <div className="md:col-span-3">

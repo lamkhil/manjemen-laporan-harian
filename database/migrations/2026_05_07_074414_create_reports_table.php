@@ -18,7 +18,7 @@ return new class extends Migration
             $table->string('shift', 32)->default('Pagi');
             $table->time('time_start')->nullable();
             $table->time('time_end')->nullable();
-            $table->text('notes')->nullable();
+            $table->longText('notes')->nullable();
             $table->string('status', 32)->default('draft');
             $table->timestamps();
 

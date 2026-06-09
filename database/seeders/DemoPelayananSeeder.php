@@ -6,8 +6,8 @@ use App\Models\Bidang;
 use App\Models\Category;
 use Illuminate\Support\Facades\Hash;
 use App\Models\JenisLayanan;
-use App\Models\Lokasi;
 use App\Models\Loket;
+use App\Models\SubBidang;
 use App\Models\Report;
 use App\Models\ReportItem;
 use App\Models\ReportItemPhoto;
@@ -20,10 +20,10 @@ class DemoPelayananSeeder extends Seeder
 {
     public function run(): void
     {
-        $klinik = Lokasi::where('name', 'Klinik Investasi')->first();
-        $loketPerizinan = Loket::where('name', 'Loket Perizinan')->where('lokasi_id', $klinik?->id)->first();
+        $klinik = SubBidang::where('name', 'Klinik Investasi')->first();
+        $loketPerizinan = Loket::where('name', 'Loket Perizinan')->where('sub_bidang_id', $klinik?->id)->first();
         $bidangPM = Bidang::where('slug', 'penanaman-modal')->first();
-        $bidangPTSPB = Bidang::where('slug', 'ptsp-perizinan-berusaha')->first();
+        $bidangPTSPB = Bidang::where('slug', 'ptsp')->first();
 
         $petugasNames = ['Helmi', 'Shofi', 'Candra', 'Rio', 'Neno', 'Miftah'];
         $petugas = [];
@@ -34,11 +34,11 @@ class DemoPelayananSeeder extends Seeder
                     'name' => $name,
                     'email' => strtolower($name) . '@dpmptsp-surabaya.my.id',
                     'password' => Hash::make('petugas123'),
-                    'role' => 'user',
+                    'role' => 'staff',
                     'unit_kerja' => 'DPMPTSP Kota Surabaya',
                     'jabatan' => 'Petugas Klinik Investasi',
                     'bidang_id' => $bidangPM?->id,
-                    'default_lokasi_id' => $klinik?->id,
+                    'default_sub_bidang_id' => $klinik?->id,
                     'default_loket_id' => $loketPerizinan?->id,
                 ]
             );
@@ -98,7 +98,7 @@ class DemoPelayananSeeder extends Seeder
             $item = ReportItem::create([
                 'report_id' => $report->id,
                 'category_id' => $catPelayanan->id,
-                'lokasi_id' => $klinik->id,
+                'sub_bidang_id' => $klinik->id,
                 'loket_id' => $loketPerizinan?->id,
                 'jenis_layanan_id' => $jl?->id,
                 'sort_order' => $i + 1,

@@ -3,13 +3,15 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-class Lokasi extends Model
+class SubBidang extends Model
 {
-    protected $table = 'lokasis';
+    protected $table = 'sub_bidangs';
 
     protected $fillable = [
+        'bidang_id',
         'name',
         'description',
         'is_active',
@@ -22,6 +24,11 @@ class Lokasi extends Model
             'is_active' => 'boolean',
             'sort_order' => 'integer',
         ];
+    }
+
+    public function bidang(): BelongsTo
+    {
+        return $this->belongsTo(Bidang::class);
     }
 
     public function lokets(): HasMany

@@ -12,6 +12,12 @@ return new class extends Migration
             $table->foreignId('bidang_id')->nullable()->after('jabatan')->constrained('bidangs')->nullOnDelete();
         });
 
+        // Sub Bidang nempel ke Unit/Bidang induknya (tabel bidangs baru ada di migrasi ini).
+        Schema::table('sub_bidangs', function (Blueprint $table) {
+            $table->foreignId('bidang_id')->nullable()->after('id')->constrained('bidangs')->nullOnDelete();
+            $table->index('bidang_id');
+        });
+
         Schema::table('reports', function (Blueprint $table) {
             $table->foreignId('bidang_id')->nullable()->after('user_id')->constrained('bidangs')->nullOnDelete();
             $table->index('bidang_id');
@@ -29,6 +35,9 @@ return new class extends Migration
             $table->dropConstrainedForeignId('jenis_layanan_id');
         });
         Schema::table('reports', function (Blueprint $table) {
+            $table->dropConstrainedForeignId('bidang_id');
+        });
+        Schema::table('sub_bidangs', function (Blueprint $table) {
             $table->dropConstrainedForeignId('bidang_id');
         });
         Schema::table('users', function (Blueprint $table) {
