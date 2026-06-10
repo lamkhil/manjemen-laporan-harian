@@ -31,6 +31,7 @@ export default function AktivitasPage() {
   const [busy, setBusy] = useState(false)
   const [importFile, setImportFile] = useState(null)
   const [importResult, setImportResult] = useState(null)
+  const [tplCat, setTplCat] = useState('') // kategori untuk contoh impor
 
   // Data referensi (kategori / unit / sub bidang) — di-cache antar kunjungan.
   const { data: refs } = useCachedData(`aktivitas:refs:${user?.role || ''}`, async () => {
@@ -135,8 +136,11 @@ export default function AktivitasPage() {
   }
 
   async function downloadTemplate() {
-    try { await downloadBlob(`${apiBase}/aktivitas/import/template`, 'template-impor-aktivitas.xlsx') }
-    catch (e) { notify('Gagal mengunduh template.', 'error') }
+    if (!tplCat) { notify('Pilih kategori contoh terlebih dahulu.', 'error'); return }
+    const cat = categories.find((c) => c.id === +tplCat)
+    const slug = (cat?.name || 'aktivitas').toLowerCase().replace(/\s+/g, '-')
+    try { await downloadBlob(`${apiBase}/aktivitas/import/template?category_id=${tplCat}`, `contoh-impor-${slug}.xlsx`) }
+    catch (e) { notify('Gagal mengunduh contoh.', 'error') }
   }
 
   async function runImport() {
@@ -179,10 +183,10 @@ export default function AktivitasPage() {
         <div className="flex flex-wrap items-center gap-2">
           <ActionGroup label="Aksi" icon="⚙️" items={[
             { label: 'Export Excel', icon: '⬇️', onClick: () => { setExp(e => ({ ...e, from: rekapFrom, to: rekapTo })); setShowExport(true) } },
+            { label: 'Import Excel', icon: '⬆️', onClick: () => { setImportFile(null); setImportResult(null); setShowImport(true) } },
             { label: 'Rekap PDF (periode terpilih)', icon: '📋', onClick: downloadRekap },
             ...(isAdmin ? [
               { type: 'divider' },
-              { label: 'Import', icon: '⬆️', onClick: () => { setImportFile(null); setImportResult(null); setShowImport(true) } },
               { type: 'select', label: 'Rekap per Unit…', icon: '🏢', placeholder: 'Cari unit…',
                 options: bidangs.map(b => ({ value: b.id, label: b.name })),
                 onSelect: (v) => { const b = bidangs.find(x => x.id === +v); if (b) downloadRekapBidang(b.id, b.name) } },
@@ -371,8 +375,18 @@ export default function AktivitasPage() {
         </>}>
         <div className="space-y-4">
           <div className="rounded-lg bg-brand-50 border border-brand-100 p-3 text-sm text-slate-600">
-            Belum punya format? <button onClick={downloadTemplate} className="font-semibold text-brand-700 hover:underline">Unduh Template Excel</button>
-            <div className="text-xs text-slate-500 mt-1">Template berisi contoh isian + sheet referensi seluruh master data (kategori, unit, sub bidang, jenis layanan).</div>
+            <div className="font-medium text-slate-700">Belum punya format? Unduh contoh sesuai kategori.</div>
+            <div className="flex flex-col sm:flex-row sm:items-end gap-2 mt-2">
+              <div className="flex-1">
+                <label className="label">Kategori contoh</label>
+                <Select value={tplCat} placeholder="Pilih kategori…"
+                  options={categories.map((c) => ({ value: c.id, label: c.name }))}
+                  onChange={setTplCat} />
+              </div>
+              <button onClick={downloadTemplate} disabled={!tplCat}
+                className="btn-primary btn-sm whitespace-nowrap disabled:opacity-50">⬇️ Unduh Contoh</button>
+            </div>
+            <div className="text-xs text-slate-500 mt-2">Contoh berisi isian khusus kategori terpilih + sheet referensi jenis layanannya. Unit/sub-bidang otomatis mengikuti akun Anda.</div>
           </div>
           <div>
             <label className="label">File Excel / CSV</label>

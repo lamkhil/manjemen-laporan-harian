@@ -44,23 +44,32 @@ class AktivitasImportExportController extends Controller
         'notes' => 'catatan', 'keterangan' => 'catatan',
     ];
 
-    /** Unduh template .xlsx: sheet isian + sheet referensi seluruh master data. */
+    /**
+     * Unduh contoh impor .xlsx. Dibuat PER-KATEGORI (param `category_id`): contoh
+     * isian + sheet referensi disesuaikan dengan kategori terpilih. Tersedia untuk
+     * semua pegawai. Tanpa `category_id` → template lengkap semua kategori.
+     */
     public function template(Request $request): Response
     {
-        $this->authorizeAdmin($request);
+        $catId = $request->integer('category_id') ?: null;
 
-        $cats = Category::orderBy('name')->get();
+        $cat = $catId ? Category::with('bidang:id,name', 'subBidang:id,name')->find($catId) : null;
+        $cats = $cat ? collect([$cat]) : Category::with('bidang:id,name', 'subBidang:id,name')->orderBy('name')->get();
+
+        $jlQuery = JenisLayanan::with(['category:id,name', 'bidang:id,name', 'subBidang:id,name', 'parent:id,name'])
+            ->orderBy('name');
+        if ($cat) {
+            $jlQuery->where('category_id', $cat->id);
+        }
+        $jls = $jlQuery->get();
+
         $bidangs = Bidang::orderBy('name')->get();
         $subBidangs = SubBidang::with('bidang:id,name')->orderBy('name')->get();
-        $jls = JenisLayanan::with(['category:id,name', 'bidang:id,name', 'subBidang:id,name', 'parent:id,name'])
-            ->orderBy('name')->get();
 
         $sheets = [
             'Aktivitas' => array_merge([$this->cols], $this->exampleRows($cats, $jls)),
-            'Petunjuk' => $this->petunjukRows(),
+            'Petunjuk' => $this->petunjukRows($cat),
             'Kategori' => $this->kategoriRefRows($cats),
-            'Unit (Bidang)' => array_merge([['ID', 'Nama']], $bidangs->map(fn ($b) => [$b->id, $b->name])->all()),
-            'Sub Bidang' => array_merge([['ID', 'Nama', 'Unit / Bidang']], $subBidangs->map(fn ($s) => [$s->id, $s->name, $s->bidang?->name])->all()),
             'Jenis Layanan' => array_merge(
                 [['ID', 'Nama', 'Kategori', 'Cakupan']],
                 $jls->map(fn ($j) => [
@@ -71,8 +80,15 @@ class AktivitasImportExportController extends Controller
                 ])->all()
             ),
         ];
+        // Referensi unit hanya relevan saat tidak terikat satu kategori ber-cakupan unit.
+        if (! $cat) {
+            $sheets['Unit (Bidang)'] = array_merge([['ID', 'Nama']], $bidangs->map(fn ($b) => [$b->id, $b->name])->all());
+            $sheets['Sub Bidang'] = array_merge([['ID', 'Nama', 'Unit / Bidang']], $subBidangs->map(fn ($s) => [$s->id, $s->name, $s->bidang?->name])->all());
+        }
 
-        return $this->xlsxResponse(Xlsx::build($sheets), 'template-impor-aktivitas.xlsx');
+        $name = $cat ? 'contoh-impor-'.\Illuminate\Support\Str::slug($cat->name) : 'template-impor-aktivitas';
+
+        return $this->xlsxResponse(Xlsx::build($sheets), $name.'.xlsx');
     }
 
     /** Ekspor aktivitas (filter banyak kategori/unit/sub-bidang + rentang tanggal). */
@@ -153,11 +169,9 @@ class AktivitasImportExportController extends Controller
         return $this->xlsxResponse(Xlsx::build(['Aktivitas' => $rows]), "aktivitas-{$stamp}.xlsx");
     }
 
-    /** Impor aktivitas dari .xlsx / .csv. */
+    /** Impor aktivitas dari .xlsx / .csv. Tersedia untuk semua pegawai (ter-scope ke dirinya). */
     public function import(Request $request): JsonResponse
     {
-        $this->authorizeAdmin($request);
-
         // Catatan: tidak pakai rule `mimes:xlsx` karena .xlsx (zip) sering ditebak
         // sebagai application/zip oleh mime guesser. Cek ekstensi manual saja.
         $request->validate([
@@ -390,22 +404,34 @@ class AktivitasImportExportController extends Controller
         return array_map(fn ($col) => $values[$col] ?? null, $this->cols);
     }
 
-    protected function petunjukRows(): array
+    protected function petunjukRows(?Category $cat = null): array
     {
-        return [
-            ['PETUNJUK IMPOR AKTIVITAS'],
+        $rows = [
+            [$cat ? 'PETUNJUK IMPOR — KATEGORI: '.mb_strtoupper($cat->name) : 'PETUNJUK IMPOR AKTIVITAS'],
             [''],
             ['1. Isi data pada sheet "Aktivitas". Baris pertama (judul kolom) JANGAN diubah/dihapus.'],
             ['2. Hapus baris contoh sebelum impor, atau biarkan & sesuaikan.'],
             ['3. Kolom WAJIB: tanggal (format YYYY-MM-DD) dan kategori.'],
             ['4. Nilai kategori / unit_bidang / sub_bidang / jenis_layanan harus PERSIS sama dengan'],
-            ['   nama pada sheet referensi (Kategori, Unit, Sub Bidang, Jenis Layanan). Tidak case-sensitive.'],
+            ['   nama pada sheet referensi (Kategori, Jenis Layanan, dst). Tidak case-sensitive.'],
             ['5. jenis_kelamin: L atau P. waktu: format JJ:MM (mis. 09:30).'],
             ['6. Kolom berkas_masuk/perlu_perbaikan/proses/selesai hanya untuk kategori perizinan.'],
             ['7. Kolom jumlah_pelanggaran hanya untuk kategori pelanggaran.'],
             ['8. Setiap baris akan dibuat sebagai aktivitas BARU (impor bersifat menambah, bukan menimpa).'],
-            ['9. Kolom "id" & "pegawai" pada hasil ekspor diabaikan saat impor.'],
+            ['9. Unit/sub-bidang aktivitas otomatis mengikuti penempatan akun pengunggah.'],
+            ['10. Kolom "id" & "pegawai" pada hasil ekspor diabaikan saat impor.'],
         ];
+
+        if ($cat) {
+            $tipe = $cat->is_perizinan ? 'isi kolom berkas_masuk/perlu_perbaikan/proses/selesai'
+                : ($cat->is_count_only ? 'isi kolom jumlah (banyaknya pemohon)'
+                    : ($cat->is_violation ? 'isi kolom jumlah_pelanggaran, lokasi, catatan'
+                        : ($cat->is_service ? 'isi data pemohon (nama, jenis_kelamin, nib, dll)' : 'isi catatan/keperluan')));
+            $rows[] = [''];
+            $rows[] = ['Catatan kategori "'.$cat->name.'": '.$tipe.'.'];
+        }
+
+        return $rows;
     }
 
     protected function kategoriRefRows($cats): array

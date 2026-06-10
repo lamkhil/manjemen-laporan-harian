@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { getStoredUser } from '../api/auth'
@@ -56,6 +56,13 @@ export default function AktivitasEditPage() {
   const [error, setError] = useState('')
   const [linkUrl, setLinkUrl] = useState('')
   const [linkName, setLinkName] = useState('')
+  // Lampiran yang baru ditambahkan tapi belum diunggah — diproses saat tombol Simpan.
+  const [pending, setPending] = useState([])
+  const keyRef = useRef(0)
+  // Pesan dialog loading (tidak bisa ditutup) selama proses simpan + unggah.
+  const [busyMsg, setBusyMsg] = useState('')
+  // category_id yang sudah punya entri pada tanggal terpilih (untuk kategori rekap jumlah 1×/hari).
+  const [dateCatIds, setDateCatIds] = useState(() => new Set())
 
   async function loadMaster() {
     const [a, b, c, d, e] = await Promise.all([
@@ -114,8 +121,19 @@ export default function AktivitasEditPage() {
     } finally { setLoading(false) }
   }
 
+  // Kumpulkan kategori yang sudah terpakai pada tanggal terpilih (untuk sembunyikan
+  // kategori "rekap jumlah" yang hanya boleh satu entri per hari).
+  async function loadUsedCats(date) {
+    if (!isNew || !date) return
+    try {
+      const { data } = await api.get('/aktivitas', { params: { date, per_page: 100 } })
+      setDateCatIds(new Set((data?.data || []).map((it) => it.category_id)))
+    } catch { /* abaikan */ }
+  }
+
   useEffect(() => { loadMaster() }, [])
   useEffect(() => { loadItem() }, [id])
+  useEffect(() => { loadUsedCats(form.report_date) }, [form.report_date, isNew])
 
   const catById = useMemo(() => Object.fromEntries(categories.map(c => [c.id, c])), [categories])
   const selectedCat = catById[form.category_id]
@@ -161,7 +179,12 @@ export default function AktivitasEditPage() {
     if (formBidangId && c.bidang_id === formBidangId && !c.sub_bidang_id) return true
     return false
   }
-  const categoryOptions = sortByOrder(categories.filter(inCategoryScope), unitOrders.category)
+  // Kategori "rekap jumlah" yang sudah diisi pada tanggal ini disembunyikan (hanya 1×/hari).
+  const countOnlyUsed = (c) => isNew && c.is_count_only && dateCatIds.has(c.id)
+  const categoryOptions = sortByOrder(
+    categories.filter(c => inCategoryScope(c) && !countOnlyUsed(c)),
+    unitOrders.category,
+  )
 
   // Bila kategori terpilih jadi di luar cakupan unit, kosongkan.
   useEffect(() => {
@@ -170,6 +193,14 @@ export default function AktivitasEditPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.bidang_id, form.sub_bidang_id])
+
+  // Bila kategori rekap-jumlah terpilih ternyata sudah dipakai pada tanggal terpilih, kosongkan.
+  useEffect(() => {
+    if (isNew && form.category_id && selectedCat?.is_count_only && dateCatIds.has(+form.category_id)) {
+      setForm(f => ({ ...f, category_id: '' }))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dateCatIds, form.category_id])
 
   // Sub bidang difilter ke bidang terpilih.
   const subBidangOptions = subBidangs.filter(s => !formBidangId || s.bidang_id === formBidangId)
@@ -184,23 +215,98 @@ export default function AktivitasEditPage() {
     : (formBidangId ? lokets.filter(l => l.sub_bidang?.bidang_id === formBidangId) : [])
   const subBidangHasLokets = availableLokets.length > 0
 
-  async function save(e) {
+  // ---- Lampiran (staging) ----------------------------------------------------
+  // Lampiran ditambahkan ke daftar `pending` dulu, baru diunggah saat tombol Simpan
+  // ditekan (setelah aktivitas tersimpan & punya id).
+  function addPendingFile(file) {
+    if (!file) return
+    const isImage = (file.type || '').startsWith('image/')
+    setPending((p) => [...p, {
+      key: ++keyRef.current, kind: 'file', file,
+      name: file.name, isImage, previewUrl: isImage ? URL.createObjectURL(file) : '',
+    }])
+  }
+
+  function addPendingLink() {
+    const url = (linkUrl || '').trim()
+    if (!url) return
+    setPending((p) => [...p, { key: ++keyRef.current, kind: 'link', url, name: linkName.trim() }])
+    setLinkUrl(''); setLinkName('')
+  }
+
+  function removePending(key) {
+    setPending((p) => {
+      const it = p.find((x) => x.key === key)
+      if (it?.previewUrl) URL.revokeObjectURL(it.previewUrl)
+      return p.filter((x) => x.key !== key)
+    })
+  }
+
+  async function uploadPending(targetId, p) {
+    if (p.kind === 'link') {
+      await api.post(`/aktivitas/${targetId}/photos`, { link: p.url, link_name: p.name || undefined })
+    } else {
+      const fd = new FormData()
+      fd.append('photo', p.file)
+      await api.post(`/aktivitas/${targetId}/photos`, fd, { headers: { 'Content-Type': 'multipart/form-data' } })
+    }
+  }
+
+  // Lampiran sudah tersimpan (mode edit) dihapus langsung di server.
+  async function removePhoto(photoId) {
+    if (!confirm('Hapus lampiran ini?')) return
+    await api.delete(`/aktivitas/${id}/photos/${photoId}`)
+    loadItem()
+  }
+
+  // Reset form untuk input berikutnya (tombol "Simpan & buat lainnya").
+  function resetForNext(date, bidangId, subId, loketId) {
+    pending.forEach((p) => p.previewUrl && URL.revokeObjectURL(p.previewUrl))
+    setPending([])
+    setItem(null)
+    setError('')
+    setForm({ ...emptyForm(me), report_date: date, bidang_id: bidangId, sub_bidang_id: subId, loket_id: loketId })
+    if (!isNew) navigate('/aktivitas/new')
+    loadUsedCats(date)
+  }
+
+  async function save(e, { again = false } = {}) {
     e?.preventDefault()
     setError('')
     if (!form.bidang_id) { setError('Unit / Bidang wajib dipilih.'); return }
     if (!form.category_id) { setError('Kategori wajib dipilih.'); return }
     setSaving(true)
+    setBusyMsg('Menyimpan aktivitas…')
+    const ctx = { date: form.report_date, bidang_id: form.bidang_id, sub_bidang_id: form.sub_bidang_id, loket_id: form.loket_id }
     try {
       const payload = { ...form }
       Object.keys(payload).forEach(k => { if (payload[k] === '') payload[k] = null })
       if (!payload.time) delete payload.time
       payload.jumlah = Math.max(1, +payload.jumlah || 1)
+
+      let targetId = id
       if (isNew) {
         const { data } = await api.post('/aktivitas', payload)
-        notify('Aktivitas tersimpan.')
-        navigate(`/aktivitas/${data.id}`, { replace: true })
+        targetId = data.id
       } else {
         await api.patch(`/aktivitas/${id}`, payload)
+      }
+
+      // Proses lampiran (baru diunggah setelah aktivitas tersimpan).
+      for (let i = 0; i < pending.length; i++) {
+        setBusyMsg(`Mengunggah lampiran ${i + 1} dari ${pending.length}…`)
+        await uploadPending(targetId, pending[i])
+      }
+      pending.forEach((p) => p.previewUrl && URL.revokeObjectURL(p.previewUrl))
+      setPending([])
+
+      if (again) {
+        notify('Aktivitas tersimpan. Silakan input berikutnya.')
+        resetForNext(ctx.date, ctx.bidang_id, ctx.sub_bidang_id, ctx.loket_id)
+      } else if (isNew) {
+        notify('Aktivitas tersimpan.')
+        navigate(`/aktivitas/${targetId}`, { replace: true })
+      } else {
         await loadItem()
         notify('Aktivitas diperbarui.')
       }
@@ -208,38 +314,7 @@ export default function AktivitasEditPage() {
       const errs = err?.response?.data?.errors
       if (errs) setError(Object.values(errs).flat().join(', '))
       else setError(err?.response?.data?.message || 'Gagal menyimpan.')
-    } finally { setSaving(false) }
-  }
-
-  async function uploadPhoto(file) {
-    if (isNew) { notify('Simpan dulu sebelum mengunggah lampiran.', 'info'); return }
-    const fd = new FormData()
-    fd.append('photo', file)
-    try {
-      await api.post(`/aktivitas/${id}/photos`, fd, { headers: { 'Content-Type': 'multipart/form-data' } })
-      loadItem()
-    } catch (err) {
-      notify(err?.response?.data?.message || 'Gagal mengunggah lampiran.', 'error')
-    }
-  }
-
-  async function addLink() {
-    if (isNew) { notify('Simpan dulu sebelum menambah link.', 'info'); return }
-    const url = (linkUrl || '').trim()
-    if (!url) return
-    try {
-      await api.post(`/aktivitas/${id}/photos`, { link: url, link_name: linkName.trim() || undefined })
-      setLinkUrl(''); setLinkName('')
-      loadItem()
-    } catch (err) {
-      notify(err?.response?.data?.message || 'Link tidak valid.', 'error')
-    }
-  }
-
-  async function removePhoto(photoId) {
-    if (!confirm('Hapus lampiran ini?')) return
-    await api.delete(`/aktivitas/${id}/photos/${photoId}`)
-    loadItem()
+    } finally { setSaving(false); setBusyMsg('') }
   }
 
 return (
@@ -441,19 +516,25 @@ return (
         )}
 
         {error && <div className="text-xs text-red-600">{error}</div>}
-        <div className="flex gap-2">
-          <button className="btn-primary" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan'}</button>
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan'}</button>
+          <button type="button" className="btn-ghost border border-brand-300 text-brand-700" disabled={saving}
+            onClick={(e) => save(e, { again: true })}>Simpan &amp; buat lainnya</button>
           <Link to="/aktivitas" className="btn-ghost">Batal</Link>
         </div>
       </form>
 
-      {!isNew && item && (
+      {!loading && (
         <div className="card p-4 space-y-4">
-          <div className="font-semibold">Lampiran <span className="text-xs font-normal text-slate-400">(foto, file, atau link)</span></div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="font-semibold">Lampiran <span className="text-xs font-normal text-slate-400">(foto, file, atau link)</span></div>
+            <span className="text-[11px] text-slate-400">Diunggah saat Anda menekan <b>Simpan</b>.</span>
+          </div>
           <div>
             <div className="flex flex-wrap gap-2">
-              {(item.photos || []).map((p) => (
-                <div key={p.id} className="relative group">
+              {/* Lampiran yang sudah tersimpan (mode edit) */}
+              {(item?.photos || []).map((p) => (
+                <div key={`saved-${p.id}`} className="relative group">
                   {p.is_image ? (
                     <a href={p.url} target="_blank" rel="noreferrer">
                       <img src={p.url} alt="" className="w-24 h-24 object-cover rounded-md border border-slate-200" />
@@ -468,15 +549,30 @@ return (
                   <button type="button" onClick={() => removePhoto(p.id)} className="absolute -top-1 -right-1 bg-red-600 text-white text-xs w-5 h-5 rounded-full opacity-0 group-hover:opacity-100">×</button>
                 </div>
               ))}
+              {/* Lampiran baru (belum diunggah) */}
+              {pending.map((p) => (
+                <div key={`pend-${p.key}`} className="relative group">
+                  {p.kind === 'file' && p.isImage ? (
+                    <img src={p.previewUrl} alt="" className="w-24 h-24 object-cover rounded-md border border-brand-200" />
+                  ) : (
+                    <div className="w-24 h-24 grid place-items-center gap-1 rounded-md border border-brand-200 bg-brand-50/40 text-center px-1">
+                      <span className="text-2xl">{p.kind === 'link' ? '🔗' : '📄'}</span>
+                      <span className="text-[10px] text-slate-600 leading-tight line-clamp-2 break-all">{p.name || (p.kind === 'link' ? p.url : 'File')}</span>
+                    </div>
+                  )}
+                  <span className="absolute bottom-1 left-1 bg-amber-500 text-white text-[9px] px-1 rounded">baru</span>
+                  <button type="button" onClick={() => removePending(p.key)} className="absolute -top-1 -right-1 bg-red-600 text-white text-xs w-5 h-5 rounded-full opacity-0 group-hover:opacity-100">×</button>
+                </div>
+              ))}
               <label className="w-24 h-24 grid place-items-center gap-1 border-2 border-dashed border-slate-300 rounded-md text-[11px] text-slate-500 cursor-pointer hover:bg-slate-50 hover:border-brand-300 text-center px-1">
                 <svg className="w-6 h-6 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M3 9a2 2 0 012-2h1.5l1-1.5h7l1 1.5H18a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" strokeLinecap="round" strokeLinejoin="round" /><circle cx="12" cy="13" r="3.2" /></svg>
                 Kamera
-                <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => e.target.files[0] && uploadPhoto(e.target.files[0])} />
+                <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { addPendingFile(e.target.files[0]); e.target.value = '' }} />
               </label>
               <label className="w-24 h-24 grid place-items-center gap-1 border-2 border-dashed border-slate-300 rounded-md text-[11px] text-slate-500 cursor-pointer hover:bg-slate-50 hover:border-brand-300 text-center px-1">
                 <svg className="w-6 h-6 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M4 5h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1z" /><path d="M3 16l5-5 4 4 3-3 6 6" strokeLinecap="round" strokeLinejoin="round" /><circle cx="9" cy="9" r="1.5" /></svg>
                 Foto / File
-                <input type="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.zip,.rar" className="hidden" onChange={(e) => e.target.files[0] && uploadPhoto(e.target.files[0])} />
+                <input type="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.zip,.rar" className="hidden" onChange={(e) => { addPendingFile(e.target.files[0]); e.target.value = '' }} />
               </label>
             </div>
           </div>
@@ -488,8 +584,21 @@ return (
                 onChange={(e) => setLinkUrl(e.target.value)} />
               <input className="input sm:w-48" value={linkName} placeholder="Nama (opsional)"
                 onChange={(e) => setLinkName(e.target.value)} />
-              <button type="button" className="btn-ghost" onClick={addLink} disabled={!linkUrl.trim()}>+ Link</button>
+              <button type="button" className="btn-ghost" onClick={addPendingLink} disabled={!linkUrl.trim()}>+ Link</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Dialog loading (tidak bisa ditutup) selama proses simpan + unggah lampiran. */}
+      {busyMsg && (
+        <div className="fixed inset-0 z-[1100] bg-slate-900/50 grid place-items-center" role="dialog" aria-modal="true" aria-live="assertive">
+          <div className="bg-white rounded-xl shadow-xl px-6 py-5 flex items-center gap-3 max-w-xs">
+            <svg className="w-6 h-6 animate-spin text-brand-600" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" className="opacity-25" />
+              <path d="M21 12a9 9 0 00-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+            </svg>
+            <div className="text-sm font-medium text-slate-700">{busyMsg}</div>
           </div>
         </div>
       )}
