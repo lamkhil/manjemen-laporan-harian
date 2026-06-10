@@ -42,7 +42,10 @@ export default function Select({
     const el = ref.current
     if (!el) return
     const r = el.getBoundingClientRect()
-    setCoords({ left: r.left, top: r.bottom + 4, width: r.width })
+    const margin = 8
+    const width = Math.min(r.width, window.innerWidth - margin * 2)
+    const left = Math.min(Math.max(margin, r.left), window.innerWidth - width - margin)
+    setCoords({ left, top: r.bottom + 4, width })
   }
 
   useEffect(() => {
@@ -133,10 +136,10 @@ export default function Select({
                     type="button"
                     onMouseEnter={() => setActive(i)}
                     onClick={() => pick(o)}
-                    className={`w-full text-left px-3 py-1.5 flex items-center justify-between gap-2 ${i === active ? 'bg-brand-50 text-brand-700' : 'hover:bg-slate-50 text-slate-700'} ${isSel ? 'font-medium' : ''}`}
+                    className={`w-full text-left px-3 py-1.5 flex items-start justify-between gap-2 ${i === active ? 'bg-brand-50 text-brand-700' : 'hover:bg-slate-50 text-slate-700'} ${isSel ? 'font-medium' : ''}`}
                   >
-                    <span className="truncate">{o.label}</span>
-                    {isSel && <svg className="w-4 h-4 shrink-0 text-brand-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+                    <span className="break-words">{o.label}</span>
+                    {isSel && <svg className="w-4 h-4 shrink-0 mt-0.5 text-brand-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" /></svg>}
                   </button>
                 </li>
               )
