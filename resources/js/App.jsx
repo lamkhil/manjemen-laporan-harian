@@ -12,6 +12,7 @@ const BidangDetailPage = lazy(() => import('./pages/BidangDetailPage'))
 const SubBidangDetailPage = lazy(() => import('./pages/SubBidangDetailPage'))
 const UsersPage = lazy(() => import('./pages/UsersPage'))
 const AktivitasPage = lazy(() => import('./pages/AktivitasPage'))
+const RekapPage = lazy(() => import('./pages/RekapPage'))
 const AktivitasEditPage = lazy(() => import('./pages/AktivitasEditPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 const DocsPage = lazy(() => import('./pages/DocsPage'))
@@ -64,6 +65,7 @@ export default function App() {
         <Route path="/bidangs/:id" element={<ManageRoute><BidangDetailPage /></ManageRoute>} />
         <Route path="/sub-bidangs/:id" element={<ManageRoute><SubBidangDetailPage /></ManageRoute>} />
         <Route path="/aktivitas" element={<AktivitasPage />} />
+        <Route path="/rekap" element={<RekapPage />} />
         <Route path="/aktivitas/new" element={<AktivitasEditPage />} />
         <Route path="/aktivitas/:id" element={<AktivitasEditPage />} />
         <Route path="/profile" element={<ProfilePage />} />

@@ -14,6 +14,7 @@ const I = {
   window: 'M4 5h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1zM3 9h18',
   users: 'M17 21v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M11 7a4 4 0 11-8 0 4 4 0 018 0zM21 21v-2a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8',
   book: 'M4 19.5A2.5 2.5 0 016.5 17H20M4 19.5A2.5 2.5 0 006.5 22H20V2H6.5A2.5 2.5 0 004 4.5v15z',
+  chart: 'M4 19V5M4 19h16M8 17v-6M12 17V8M16 17v-9',
 }
 
 function NavIcon({ d }) {
@@ -37,6 +38,7 @@ export default function Layout() {
       items: [
         { to: '/dashboard', label: 'Beranda', icon: I.home },
         { to: '/aktivitas', label: 'Aktivitas', icon: I.activity },
+        { to: '/rekap', label: 'Rekap Ringkas', icon: I.chart },
       ],
     },
     {
