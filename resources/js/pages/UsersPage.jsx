@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
-import { api, apiBase } from '../api/client'
-import { getStoredUser, getToken, isAdmin as isAdminFn, canManageMaster, roleLabel } from '../api/auth'
+import { api } from '../api/client'
+import { getStoredUser, isAdmin as isAdminFn, canManageMaster, roleLabel } from '../api/auth'
+import { downloadFile } from '../api/download'
 import { useCachedData } from '../lib/useCachedData'
 import { notify } from '../lib/toast'
 import { TableSkeleton } from '../components/Skeleton'
@@ -116,16 +117,8 @@ export default function UsersPage() {
   }
 
   async function downloadTemplate() {
-    try {
-      const r = await fetch(`${apiBase}/users/import/template`, { headers: { Authorization: `Bearer ${getToken()}` } })
-      if (!r.ok) throw new Error()
-      const b = await r.blob()
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(b)
-      a.download = 'template-impor-pegawai.xlsx'
-      a.click()
-      URL.revokeObjectURL(a.href)
-    } catch { notify('Gagal mengunduh template.', 'error') }
+    try { await downloadFile('/users/import/template', 'template-impor-pegawai.xlsx') }
+    catch (e) { notify(e.message || 'Gagal mengunduh template.', 'error') }
   }
 
   async function uploadCsv(file) {

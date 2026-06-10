@@ -1,0 +1,46 @@
+import { apiBase } from './client'
+import { getToken } from './auth'
+
+/**
+ * Unduh file biner dari endpoint API yang dilindungi (PDF/Excel/CSV).
+ *
+ * Memakai fetch mentah (axios kurang pas untuk blob besar), tapi meniru
+ * perilaku penting axios client:
+ *  - Kirim `Accept: application/json` + `X-Requested-With` agar server membalas
+ *    401 JSON saat token kedaluwarsa — BUKAN halaman HTML login. Tanpa ini,
+ *    respons HTML ikut terunduh sebagai file ".htm"/".pdf" yang rusak.
+ *  - Pada 401: bersihkan token & arahkan ke /login (sama seperti interceptor).
+ *  - Tolak unduh bila body ternyata HTML (mis. redirect 200 ke SPA).
+ *
+ * @param {string} path  Path relatif terhadap apiBase, mis. `/aktivitas/export?...`
+ * @param {string} filename  Nama file unduhan.
+ */
+export async function downloadFile(path, filename) {
+  const url = path.startsWith('http') ? path : `${apiBase}${path}`
+  const token = getToken()
+  const r = await fetch(url, {
+    headers: {
+      Accept: 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  })
+
+  if (r.status === 401) {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+    if (location.pathname !== '/login') location.href = '/login'
+    throw new Error('Sesi berakhir. Silakan masuk kembali.')
+  }
+  if (!r.ok) throw new Error('Gagal mengunduh.')
+
+  const blob = await r.blob()
+  // Jaga-jaga: server membalas 200 tapi isinya HTML (mis. fallback SPA).
+  if (blob.type.includes('text/html')) throw new Error('Gagal mengunduh.')
+
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(a.href)
+}

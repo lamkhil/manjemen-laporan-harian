@@ -1,7 +1,8 @@
 import { useState, lazy, Suspense } from 'react'
 import { Link } from 'react-router-dom'
-import { api, apiBase } from '../api/client'
-import { getStoredUser, getToken } from '../api/auth'
+import { api } from '../api/client'
+import { getStoredUser } from '../api/auth'
+import { downloadFile } from '../api/download'
 import { useCachedData } from '../lib/useCachedData'
 import { notify } from '../lib/toast'
 import Skeleton, { StatCardSkeleton, ChartCardSkeleton } from '../components/Skeleton'
@@ -90,16 +91,9 @@ export default function DashboardPage() {
   const from = period.rekapFrom
   const to = period.rekapTo
 
-  async function downloadBlob(url, filename) {
-    const r = await fetch(url, { headers: { Authorization: `Bearer ${getToken()}` } })
-    if (!r.ok) throw new Error('Gagal')
-    const b = await r.blob()
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(b); a.download = filename; a.click(); URL.revokeObjectURL(a.href)
-  }
   const suffix = from === to ? from : `${from}-sd-${to}`
-  const exportRingkas = () => downloadBlob(`${apiBase}/reports-rekap/pdf?from=${from}&to=${to}`, `rekap-${suffix}.pdf`).catch(() => notify('Gagal mengunduh ringkasan.', 'error'))
-  const exportDetail = () => downloadBlob(`${apiBase}/aktivitas/export?from=${from}&to=${to}`, `aktivitas-${suffix}.xlsx`).catch(() => notify('Gagal mengunduh detail.', 'error'))
+  const exportRingkas = () => downloadFile(`/reports-rekap/pdf?from=${from}&to=${to}`, `rekap-${suffix}.pdf`).catch((e) => notify(e.message || 'Gagal mengunduh ringkasan.', 'error'))
+  const exportDetail = () => downloadFile(`/aktivitas/export?from=${from}&to=${to}`, `aktivitas-${suffix}.xlsx`).catch((e) => notify(e.message || 'Gagal mengunduh detail.', 'error'))
 
   // Stale-while-revalidate: saat kembali ke beranda, data lama tampil seketika
   // sementara data terbaru diambil di latar belakang lalu diperbarui.

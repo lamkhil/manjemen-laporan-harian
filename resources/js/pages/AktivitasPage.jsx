@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, apiBase } from '../api/client'
-import { getStoredUser, getToken } from '../api/auth'
+import { api } from '../api/client'
+import { getStoredUser } from '../api/auth'
+import { downloadFile } from '../api/download'
 import { useCachedData } from '../lib/useCachedData'
 import { clearCache } from '../lib/cache'
 import { notify } from '../lib/toast'
@@ -73,50 +74,20 @@ export default function AktivitasPage() {
   const periodSuffix = () => (rekapFrom === rekapTo ? rekapFrom : `${rekapFrom}-sd-${rekapTo}`)
 
   function downloadRekap() {
-    const url = `${apiBase}/reports-rekap/pdf?from=${rekapFrom}&to=${rekapTo}`
-    fetch(url, { headers: { Authorization: `Bearer ${getToken()}` } })
-      .then(r => r.blob())
-      .then(b => {
-        const a = document.createElement('a')
-        a.href = URL.createObjectURL(b)
-        a.download = `rekap-${periodSuffix()}.pdf`
-        a.click()
-      })
+    downloadFile(`/reports-rekap/pdf?from=${rekapFrom}&to=${rekapTo}`, `rekap-${periodSuffix()}.pdf`)
+      .catch((e) => notify(e.message || 'Gagal mengunduh rekap.', 'error'))
   }
 
   function downloadRekapBidang(bidangId, bidangName) {
-    const url = `${apiBase}/reports-rekap/bidang/${bidangId}/pdf?from=${rekapFrom}&to=${rekapTo}`
-    fetch(url, { headers: { Authorization: `Bearer ${getToken()}` } })
-      .then(r => r.blob())
-      .then(b => {
-        const a = document.createElement('a')
-        a.href = URL.createObjectURL(b)
-        a.download = `rekap-${bidangName.toLowerCase().replace(/\s+/g, '-')}-${periodSuffix()}.pdf`
-        a.click()
-      })
+    const slug = bidangName.toLowerCase().replace(/\s+/g, '-')
+    downloadFile(`/reports-rekap/bidang/${bidangId}/pdf?from=${rekapFrom}&to=${rekapTo}`, `rekap-${slug}-${periodSuffix()}.pdf`)
+      .catch((e) => notify(e.message || 'Gagal mengunduh rekap.', 'error'))
   }
 
   function downloadRekapSubBidang(subId, subName) {
-    const url = `${apiBase}/reports-rekap/sub-bidang/${subId}/pdf?from=${rekapFrom}&to=${rekapTo}`
-    fetch(url, { headers: { Authorization: `Bearer ${getToken()}` } })
-      .then(r => r.blob())
-      .then(b => {
-        const a = document.createElement('a')
-        a.href = URL.createObjectURL(b)
-        a.download = `rekap-${subName.toLowerCase().replace(/\s+/g, '-')}-${periodSuffix()}.pdf`
-        a.click()
-      })
-  }
-
-  async function downloadBlob(url, filename) {
-    const r = await fetch(url, { headers: { Authorization: `Bearer ${getToken()}` } })
-    if (!r.ok) throw new Error('Gagal mengunduh.')
-    const b = await r.blob()
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(b)
-    a.download = filename
-    a.click()
-    URL.revokeObjectURL(a.href)
+    const slug = subName.toLowerCase().replace(/\s+/g, '-')
+    downloadFile(`/reports-rekap/sub-bidang/${subId}/pdf?from=${rekapFrom}&to=${rekapTo}`, `rekap-${slug}-${periodSuffix()}.pdf`)
+      .catch((e) => notify(e.message || 'Gagal mengunduh rekap.', 'error'))
   }
 
   async function runExport() {
@@ -128,7 +99,7 @@ export default function AktivitasPage() {
       exp.cats.forEach((id) => p.append('category_id[]', id))
       exp.bids.forEach((id) => p.append('bidang_id[]', id))
       exp.subs.forEach((id) => p.append('sub_bidang_id[]', id))
-      await downloadBlob(`${apiBase}/aktivitas/export?${p.toString()}`, `aktivitas-${today}.xlsx`)
+      await downloadFile(`/aktivitas/export?${p.toString()}`, `aktivitas-${today}.xlsx`)
       setShowExport(false)
     } catch (e) {
       notify('Gagal mengekspor.', 'error')
@@ -139,7 +110,7 @@ export default function AktivitasPage() {
     if (!tplCat) { notify('Pilih kategori contoh terlebih dahulu.', 'error'); return }
     const cat = categories.find((c) => c.id === +tplCat)
     const slug = (cat?.name || 'aktivitas').toLowerCase().replace(/\s+/g, '-')
-    try { await downloadBlob(`${apiBase}/aktivitas/import/template?category_id=${tplCat}`, `contoh-impor-${slug}.xlsx`) }
+    try { await downloadFile(`/aktivitas/import/template?category_id=${tplCat}`, `contoh-impor-${slug}.xlsx`) }
     catch (e) { notify('Gagal mengunduh contoh.', 'error') }
   }
 
