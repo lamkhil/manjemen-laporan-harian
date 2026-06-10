@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Bidang;
-use App\Models\Category;
 use App\Models\Report;
 use App\Models\ReportItem;
 use App\Models\ReportItemPhoto;
@@ -151,12 +150,6 @@ class AktivitasController extends Controller
             }
             return $report;
         });
-
-        // Kategori rekap jumlah: hanya boleh satu entri per hari (per user & kategori).
-        $category = Category::find($data['category_id']);
-        if ($category?->is_count_only && ReportItem::where('report_id', $report->id)->exists()) {
-            abort(422, 'Kategori rekap jumlah ini sudah diisi untuk tanggal tersebut. Silakan edit entri yang sudah ada.');
-        }
 
         $itemData = collect($data)->only([
             'category_id', 'time', 'location', 'notes', 'sub_bidang_id', 'loket_id', 'jenis_layanan_id', 'jumlah',

@@ -61,8 +61,6 @@ export default function AktivitasEditPage() {
   const keyRef = useRef(0)
   // Pesan dialog loading (tidak bisa ditutup) selama proses simpan + unggah.
   const [busyMsg, setBusyMsg] = useState('')
-  // category_id yang sudah punya entri pada tanggal terpilih (untuk kategori rekap jumlah 1×/hari).
-  const [dateCatIds, setDateCatIds] = useState(() => new Set())
 
   async function loadMaster() {
     const [a, b, c, d, e] = await Promise.all([
@@ -121,19 +119,8 @@ export default function AktivitasEditPage() {
     } finally { setLoading(false) }
   }
 
-  // Kumpulkan kategori yang sudah terpakai pada tanggal terpilih (untuk sembunyikan
-  // kategori "rekap jumlah" yang hanya boleh satu entri per hari).
-  async function loadUsedCats(date) {
-    if (!isNew || !date) return
-    try {
-      const { data } = await api.get('/aktivitas', { params: { date, per_page: 100 } })
-      setDateCatIds(new Set((data?.data || []).map((it) => it.category_id)))
-    } catch { /* abaikan */ }
-  }
-
   useEffect(() => { loadMaster() }, [])
   useEffect(() => { loadItem() }, [id])
-  useEffect(() => { loadUsedCats(form.report_date) }, [form.report_date, isNew])
 
   const catById = useMemo(() => Object.fromEntries(categories.map(c => [c.id, c])), [categories])
   const selectedCat = catById[form.category_id]
@@ -179,10 +166,8 @@ export default function AktivitasEditPage() {
     if (formBidangId && c.bidang_id === formBidangId && !c.sub_bidang_id) return true
     return false
   }
-  // Kategori "rekap jumlah" yang sudah diisi pada tanggal ini disembunyikan (hanya 1×/hari).
-  const countOnlyUsed = (c) => isNew && c.is_count_only && dateCatIds.has(c.id)
   const categoryOptions = sortByOrder(
-    categories.filter(c => inCategoryScope(c) && !countOnlyUsed(c)),
+    categories.filter(c => inCategoryScope(c)),
     unitOrders.category,
   )
 
@@ -193,14 +178,6 @@ export default function AktivitasEditPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.bidang_id, form.sub_bidang_id])
-
-  // Bila kategori rekap-jumlah terpilih ternyata sudah dipakai pada tanggal terpilih, kosongkan.
-  useEffect(() => {
-    if (isNew && form.category_id && selectedCat?.is_count_only && dateCatIds.has(+form.category_id)) {
-      setForm(f => ({ ...f, category_id: '' }))
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dateCatIds, form.category_id])
 
   // Sub bidang difilter ke bidang terpilih.
   const subBidangOptions = subBidangs.filter(s => !formBidangId || s.bidang_id === formBidangId)
@@ -267,7 +244,6 @@ export default function AktivitasEditPage() {
     setError('')
     setForm({ ...emptyForm(me), report_date: date, bidang_id: bidangId, sub_bidang_id: subId, loket_id: loketId })
     if (!isNew) navigate('/aktivitas/new')
-    loadUsedCats(date)
   }
 
   async function save(e, { again = false } = {}) {
