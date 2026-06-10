@@ -19,7 +19,7 @@ class AktivitasController extends Controller
 
         $q = ReportItem::query()
             ->with([
-                'category:id,name,color,is_violation,is_service',
+                'category:id,name,color,is_violation,is_service,is_perizinan',
                 'subBidang:id,name',
                 'loket:id,name',
                 'jenisLayanan:id,name',
@@ -92,6 +92,11 @@ class AktivitasController extends Controller
             'sub_bidang_id' => 'nullable|exists:sub_bidangs,id',
             'loket_id' => 'nullable|exists:lokets,id',
             'jenis_layanan_id' => 'nullable|exists:jenis_layanans,id',
+            'jumlah' => 'nullable|integer|min:1',
+            'berkas_masuk' => 'nullable|integer|min:0',
+            'perlu_perbaikan' => 'nullable|integer|min:0',
+            'proses' => 'nullable|integer|min:0',
+            'selesai' => 'nullable|integer|min:0',
             'nib' => 'nullable|string|max:64',
             'applicant_name' => 'nullable|string|max:255',
             'gender' => 'nullable|string|max:4',
@@ -147,11 +152,13 @@ class AktivitasController extends Controller
         });
 
         $itemData = collect($data)->only([
-            'category_id', 'time', 'location', 'notes', 'sub_bidang_id', 'loket_id', 'jenis_layanan_id',
+            'category_id', 'time', 'location', 'notes', 'sub_bidang_id', 'loket_id', 'jenis_layanan_id', 'jumlah',
+            'berkas_masuk', 'perlu_perbaikan', 'proses', 'selesai',
             'nib', 'applicant_name', 'gender', 'company', 'company_address', 'phone', 'email',
             'purpose', 'complaint', 'solution',
         ])->toArray();
         $itemData['report_id'] = $report->id;
+        $itemData['jumlah'] = $data['jumlah'] ?? 1;
         $itemData['sort_order'] = ($report->items()->max('sort_order') ?? 0) + 1;
 
         $item = ReportItem::create($itemData);
@@ -176,6 +183,11 @@ class AktivitasController extends Controller
             'sub_bidang_id' => 'nullable|exists:sub_bidangs,id',
             'loket_id' => 'nullable|exists:lokets,id',
             'jenis_layanan_id' => 'nullable|exists:jenis_layanans,id',
+            'jumlah' => 'nullable|integer|min:1',
+            'berkas_masuk' => 'nullable|integer|min:0',
+            'perlu_perbaikan' => 'nullable|integer|min:0',
+            'proses' => 'nullable|integer|min:0',
+            'selesai' => 'nullable|integer|min:0',
             'nib' => 'nullable|string|max:64',
             'applicant_name' => 'nullable|string|max:255',
             'gender' => 'nullable|string|max:4',
@@ -260,11 +272,16 @@ class AktivitasController extends Controller
 
         $patch = collect($data)->only([
             'time', 'location', 'notes', 'sub_bidang_id', 'loket_id', 'jenis_layanan_id',
+            'berkas_masuk', 'perlu_perbaikan', 'proses', 'selesai',
             'nib', 'applicant_name', 'gender', 'company', 'company_address', 'phone', 'email',
             'purpose', 'complaint', 'solution',
         ])->toArray();
         if (isset($data['category_id'])) {
             $patch['category_id'] = $data['category_id'];
+        }
+        // Kolom NOT NULL (default 1) — hanya timpa bila dikirim nilai valid.
+        if (array_key_exists('jumlah', $data) && $data['jumlah'] !== null) {
+            $patch['jumlah'] = (int) $data['jumlah'];
         }
         $aktivita->fill($patch)->save();
 
@@ -278,7 +295,7 @@ class AktivitasController extends Controller
         $this->authorizeAccess($request, $aktivita, write: true);
 
         foreach ($aktivita->photos as $photo) {
-            Storage::disk('public')->delete($photo->path);
+            if ($photo->path) { Storage::disk('public')->delete($photo->path); }
         }
 
         $reportId = $aktivita->report_id;
@@ -297,23 +314,45 @@ class AktivitasController extends Controller
     {
         $this->authorizeAccess($request, $aktivita, write: true);
 
+        $photo = $this->storeAttachment($request, $aktivita);
+
+        return response()->json($photo, 201);
+    }
+
+    /**
+     * Simpan lampiran: foto, file dokumen, atau link eksternal (mis. Google Drive).
+     */
+    protected function storeAttachment(Request $request, ReportItem $item): ReportItemPhoto
+    {
         $request->validate([
-            'photo' => 'required|image|mimes:jpg,jpeg,png,webp|max:8192',
+            'photo' => 'nullable|file|max:20480|mimes:jpg,jpeg,png,webp,gif,pdf,doc,docx,xls,xlsx,ppt,pptx,csv,txt,zip,rar',
+            'link' => 'nullable|url|max:1024',
+            'link_name' => 'nullable|string|max:255',
         ]);
+        abort_if(! $request->hasFile('photo') && ! $request->filled('link'), 422, 'Lampirkan file atau link.');
+
+        $sort = ($item->photos()->max('sort_order') ?? 0) + 1;
+
+        if ($request->filled('link')) {
+            return ReportItemPhoto::create([
+                'report_item_id' => $item->id,
+                'link' => $request->string('link')->toString(),
+                'original_name' => $request->string('link_name')->toString() ?: 'Tautan',
+                'sort_order' => $sort,
+            ]);
+        }
 
         $file = $request->file('photo');
-        $path = $file->store('reports/' . $aktivita->report_id, 'public');
+        $path = $file->store('reports/' . $item->report_id, 'public');
 
-        $photo = ReportItemPhoto::create([
-            'report_item_id' => $aktivita->id,
+        return ReportItemPhoto::create([
+            'report_item_id' => $item->id,
             'path' => $path,
             'original_name' => $file->getClientOriginalName(),
             'mime' => $file->getMimeType(),
             'size' => $file->getSize(),
-            'sort_order' => ($aktivita->photos()->max('sort_order') ?? 0) + 1,
+            'sort_order' => $sort,
         ]);
-
-        return response()->json($photo, 201);
     }
 
     public function deletePhoto(Request $request, ReportItem $aktivita, ReportItemPhoto $photo): JsonResponse
@@ -321,7 +360,7 @@ class AktivitasController extends Controller
         $this->authorizeAccess($request, $aktivita, write: true);
         abort_unless($photo->report_item_id === $aktivita->id, 404);
 
-        Storage::disk('public')->delete($photo->path);
+        if ($photo->path) { Storage::disk('public')->delete($photo->path); }
         $photo->delete();
 
         return response()->json(['message' => 'deleted']);
@@ -340,7 +379,7 @@ protected function authorizeAccess(Request $request, ReportItem $item, bool $wri
     protected function titleForBidang(?int $bidangId, string|\DateTimeInterface|null $date = null): string
     {
         $bidangName = $bidangId ? Bidang::where('id', $bidangId)->value('name') : null;
-        $base = 'LAPORAN HARIAN ' . mb_strtoupper($bidangName ?: 'DPMPTSP');
+        $base = 'LAPORAN AKTIVITAS KINERJA ' . mb_strtoupper($bidangName ?: 'DPMPTSP');
 
         if (! $date) {
             return $base;

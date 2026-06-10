@@ -7,6 +7,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -51,6 +52,45 @@ class AuthController extends Controller
     public function me(Request $request): JsonResponse
     {
         return response()->json($request->user()->load(['bidang:id,name', 'defaultSubBidang:id,name', 'defaultLoket:id,name']));
+    }
+
+    /**
+     * Pengaturan profil: user mengubah data dirinya sendiri (nama, email, password).
+     * Tidak bisa mengubah role/unit (itu wewenang admin).
+     */
+    public function updateProfile(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $data = $request->validate([
+            'name' => 'sometimes|string|max:255',
+            'email' => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'current_password' => 'nullable|string',
+            'password' => 'nullable|string|min:6|confirmed',
+        ]);
+
+        // Ganti password wajib memverifikasi password saat ini.
+        if (! empty($data['password'])) {
+            if (! Hash::check($data['current_password'] ?? '', $user->password)) {
+                throw ValidationException::withMessages([
+                    'current_password' => ['Password saat ini salah.'],
+                ]);
+            }
+            $user->password = Hash::make($data['password']);
+        }
+
+        if (array_key_exists('name', $data) && $data['name'] !== null) {
+            $user->name = $data['name'];
+        }
+        if (array_key_exists('email', $data)) {
+            $user->email = $data['email'] ?: null;
+        }
+
+        $user->save();
+
+        return response()->json(
+            $user->fresh()->load(['bidang:id,name', 'defaultSubBidang:id,name', 'defaultLoket:id,name']),
+        );
     }
 
     public function logout(Request $request): JsonResponse

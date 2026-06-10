@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 /**
  * Dropdown ber-search ala Filament `native(false)`.
+ * Panel di-render via PORTAL ke <body> (position: fixed) agar tidak terpotong /
+ * terhalang oleh container ber-overflow (mis. di dalam Modal).
+ *
  * Props:
  *  - value, onChange(value)         : nilai terpilih (string/number) & callback
  *  - options: [{ value, label }]
@@ -20,7 +24,9 @@ export default function Select({
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
+  const [coords, setCoords] = useState(null)
   const ref = useRef(null)
+  const panelRef = useRef(null)
   const searchRef = useRef(null)
 
   const selected = options.find((o) => String(o.value) === String(value))
@@ -32,15 +38,39 @@ export default function Select({
     return options.filter((o) => String(o.label).toLowerCase().includes(q))
   }, [options, query, useSearch])
 
+  function updateCoords() {
+    const el = ref.current
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    setCoords({ left: r.left, top: r.bottom + 4, width: r.width })
+  }
+
   useEffect(() => {
-    function onDoc(e) { if (ref.current && !ref.current.contains(e.target)) close() }
+    function onDoc(e) {
+      if (ref.current?.contains(e.target)) return
+      if (panelRef.current?.contains(e.target)) return
+      close()
+    }
     document.addEventListener('mousedown', onDoc)
     return () => document.removeEventListener('mousedown', onDoc)
   }, [])
 
+  useEffect(() => {
+    if (!open) return
+    // Ikuti posisi tombol saat halaman/modal di-scroll atau jendela diubah ukuran.
+    const fn = () => updateCoords()
+    window.addEventListener('scroll', fn, true)
+    window.addEventListener('resize', fn)
+    return () => {
+      window.removeEventListener('scroll', fn, true)
+      window.removeEventListener('resize', fn)
+    }
+  }, [open])
+
   function close() { setOpen(false); setQuery(''); setActive(0) }
   function openPanel() {
     if (disabled) return
+    updateCoords()
     setOpen(true); setActive(0)
     if (useSearch) setTimeout(() => searchRef.current?.focus(), 10)
   }
@@ -70,8 +100,12 @@ export default function Select({
         <svg className={`w-4 h-4 shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
 
-      {open && (
-        <div className="absolute z-50 mt-1 w-full min-w-[12rem] card shadow-lg overflow-hidden animate-scale-in origin-top">
+      {open && coords && createPortal(
+        <div
+          ref={panelRef}
+          style={{ position: 'fixed', top: coords.top, left: coords.left, width: coords.width, zIndex: 1000 }}
+          className="card shadow-xl overflow-hidden animate-scale-in origin-top"
+        >
           {useSearch && (
             <div className="p-2 border-b border-slate-100">
               <input
@@ -108,7 +142,8 @@ export default function Select({
               )
             })}
           </ul>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )

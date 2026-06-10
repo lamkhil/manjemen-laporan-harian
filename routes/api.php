@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AktivitasController;
+use App\Http\Controllers\AktivitasImportExportController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BidangController;
 use App\Http\Controllers\CategoryController;
@@ -24,6 +25,7 @@ Route::get('/users/example-csv', [UserController::class, 'exampleCsv']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
+    Route::patch('/profile', [AuthController::class, 'updateProfile']);
     Route::post('/logout', [AuthController::class, 'logout']);
 
     Route::get('/stats/summary', [StatsController::class, 'summary']);
@@ -33,6 +35,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('bidangs', [BidangController::class, 'index']);
     Route::post('bidangs', [BidangController::class, 'store']);
     Route::patch('bidangs/{bidang}', [BidangController::class, 'update']);
+    Route::patch('bidangs/{bidang}/order', [BidangController::class, 'order']);
     Route::delete('bidangs/{bidang}', [BidangController::class, 'destroy']);
 
     Route::get('jenis-layanans', [JenisLayananController::class, 'index']);
@@ -48,6 +51,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('reports-rekap/sub-bidang/{sub_bidang}/preview', [ReportPdfController::class, 'rekapSubBidangPreview']);
 
     Route::get('aktivitas', [AktivitasController::class, 'index']);
+    // Impor/ekspor Excel — harus didaftarkan sebelum route wildcard {aktivita}.
+    Route::get('aktivitas/export', [AktivitasImportExportController::class, 'export']);
+    Route::get('aktivitas/import/template', [AktivitasImportExportController::class, 'template']);
+    Route::post('aktivitas/import', [AktivitasImportExportController::class, 'import']);
     Route::get('aktivitas/{aktivita}', [AktivitasController::class, 'show']);
     Route::post('aktivitas', [AktivitasController::class, 'store']);
     Route::patch('aktivitas/{aktivita}', [AktivitasController::class, 'update']);
@@ -58,6 +65,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('sub-bidangs', [SubBidangController::class, 'index']);
     Route::post('sub-bidangs', [SubBidangController::class, 'store']);
     Route::patch('sub-bidangs/{sub_bidang}', [SubBidangController::class, 'update']);
+    Route::patch('sub-bidangs/{sub_bidang}/order', [SubBidangController::class, 'order']);
     Route::delete('sub-bidangs/{sub_bidang}', [SubBidangController::class, 'destroy']);
 
     Route::get('lokets', [LoketController::class, 'index']);
@@ -69,6 +77,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('users', [UserController::class, 'store']);
     Route::patch('users/{user}', [UserController::class, 'update']);
     Route::delete('users/{user}', [UserController::class, 'destroy']);
+    Route::get('users/import/template', [UserController::class, 'template']);
     Route::post('users/import', [UserController::class, 'import']);
 
     Route::apiResource('reports', ReportController::class);

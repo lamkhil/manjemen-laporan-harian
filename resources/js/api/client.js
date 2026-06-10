@@ -17,10 +17,34 @@ api.interceptors.request.use((config) => {
   return config
 })
 
+// Deteksi amplop standar backend: { status, message, data, ... }.
+function isEnvelope(body) {
+  return (
+    body && typeof body === 'object' && !Array.isArray(body) &&
+    'status' in body && 'data' in body && typeof body.status === 'boolean'
+  )
+}
+
 api.interceptors.response.use(
-  (r) => r,
+  (r) => {
+    // Buka amplop secara transparan: konsumen tetap menerima payload asli di r.data.
+    if (isEnvelope(r.data)) {
+      r.meta = { message: r.data.message, status: r.data.status }
+      r.data = r.data.data
+    }
+    return r
+  },
   (err) => {
     const status = err?.response?.status
+    // Ratakan amplop error agar err.response.data.message & .errors tetap di level atas.
+    const body = err?.response?.data
+    if (isEnvelope(body)) {
+      err.response.data = {
+        message: body.message,
+        errors: body.errors ?? null,
+        ...(body.data && typeof body.data === 'object' ? body.data : {}),
+      }
+    }
     if (status === 401) {
       localStorage.removeItem('token')
       localStorage.removeItem('user')

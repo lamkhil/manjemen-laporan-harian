@@ -10,6 +10,17 @@ export default defineConfig({
         }),
         react(),
     ],
+    build: {
+        rollupOptions: {
+            output: {
+                manualChunks: {
+                    // Vendor inti dipisah agar di-cache lama (jarang berubah).
+                    react: ['react', 'react-dom', 'react-router-dom'],
+                    recharts: ['recharts'],
+                },
+            },
+        },
+    },
     server: {
         watch: {
             ignored: ['**/storage/framework/views/**'],

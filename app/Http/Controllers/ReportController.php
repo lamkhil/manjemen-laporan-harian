@@ -83,7 +83,7 @@ class ReportController extends Controller
         ]);
 
         $data['user_id'] = $request->user()->id;
-        $data['title'] = $data['title'] ?? 'LAPORAN HARIAN DPMPTSP';
+        $data['title'] = $data['title'] ?? 'LAPORAN AKTIVITAS KINERJA';
         if (empty($data['bidang_id'])) {
             $data['bidang_id'] = $request->user()->bidang_id;
         }
@@ -122,7 +122,7 @@ class ReportController extends Controller
         DB::transaction(function () use ($report) {
             foreach ($report->items as $item) {
                 foreach ($item->photos as $photo) {
-                    Storage::disk('public')->delete($photo->path);
+                    if ($photo->path) { Storage::disk('public')->delete($photo->path); }
                 }
             }
             $report->delete();
@@ -144,6 +144,11 @@ class ReportController extends Controller
             'sub_bidang_id' => 'nullable|exists:sub_bidangs,id',
             'loket_id' => 'nullable|exists:lokets,id',
             'jenis_layanan_id' => 'nullable|exists:jenis_layanans,id',
+            'jumlah' => 'nullable|integer|min:1',
+            'berkas_masuk' => 'nullable|integer|min:0',
+            'perlu_perbaikan' => 'nullable|integer|min:0',
+            'proses' => 'nullable|integer|min:0',
+            'selesai' => 'nullable|integer|min:0',
             'nib' => 'nullable|string|max:64',
             'applicant_name' => 'nullable|string|max:255',
             'gender' => 'nullable|string|max:4',
@@ -157,6 +162,7 @@ class ReportController extends Controller
         ]);
 
         $data['report_id'] = $report->id;
+        $data['jumlah'] = $data['jumlah'] ?? 1;
         if (! isset($data['sort_order'])) {
             $data['sort_order'] = ($report->items()->max('sort_order') ?? 0) + 1;
         }
@@ -180,6 +186,11 @@ class ReportController extends Controller
             'sub_bidang_id' => 'nullable|exists:sub_bidangs,id',
             'loket_id' => 'nullable|exists:lokets,id',
             'jenis_layanan_id' => 'nullable|exists:jenis_layanans,id',
+            'jumlah' => 'nullable|integer|min:1',
+            'berkas_masuk' => 'nullable|integer|min:0',
+            'perlu_perbaikan' => 'nullable|integer|min:0',
+            'proses' => 'nullable|integer|min:0',
+            'selesai' => 'nullable|integer|min:0',
             'nib' => 'nullable|string|max:64',
             'applicant_name' => 'nullable|string|max:255',
             'gender' => 'nullable|string|max:4',
@@ -192,6 +203,11 @@ class ReportController extends Controller
             'solution' => 'nullable|string',
         ]);
 
+        // Kolom NOT NULL — jangan timpa dengan null.
+        if (array_key_exists('jumlah', $data) && $data['jumlah'] === null) {
+            unset($data['jumlah']);
+        }
+
         $item->update($data);
 
         return response()->json($item->load(['category', 'subBidang:id,name', 'loket:id,name', 'jenisLayanan:id,name', 'photos']));
@@ -203,7 +219,7 @@ class ReportController extends Controller
         abort_unless($item->report_id === $report->id, 404);
 
         foreach ($item->photos as $photo) {
-            Storage::disk('public')->delete($photo->path);
+            if ($photo->path) { Storage::disk('public')->delete($photo->path); }
         }
         $item->delete();
 
@@ -216,20 +232,33 @@ class ReportController extends Controller
         abort_unless($item->report_id === $report->id, 404);
 
         $request->validate([
-            'photo' => 'required|image|mimes:jpg,jpeg,png,webp|max:8192',
+            'photo' => 'nullable|file|max:20480|mimes:jpg,jpeg,png,webp,gif,pdf,doc,docx,xls,xlsx,ppt,pptx,csv,txt,zip,rar',
+            'link' => 'nullable|url|max:1024',
+            'link_name' => 'nullable|string|max:255',
         ]);
+        abort_if(! $request->hasFile('photo') && ! $request->filled('link'), 422, 'Lampirkan file atau link.');
 
-        $file = $request->file('photo');
-        $path = $file->store('reports/' . $report->id, 'public');
+        $sort = ($item->photos()->max('sort_order') ?? 0) + 1;
 
-        $photo = ReportItemPhoto::create([
-            'report_item_id' => $item->id,
-            'path' => $path,
-            'original_name' => $file->getClientOriginalName(),
-            'mime' => $file->getMimeType(),
-            'size' => $file->getSize(),
-            'sort_order' => ($item->photos()->max('sort_order') ?? 0) + 1,
-        ]);
+        if ($request->filled('link')) {
+            $photo = ReportItemPhoto::create([
+                'report_item_id' => $item->id,
+                'link' => $request->string('link')->toString(),
+                'original_name' => $request->string('link_name')->toString() ?: 'Tautan',
+                'sort_order' => $sort,
+            ]);
+        } else {
+            $file = $request->file('photo');
+            $path = $file->store('reports/' . $report->id, 'public');
+            $photo = ReportItemPhoto::create([
+                'report_item_id' => $item->id,
+                'path' => $path,
+                'original_name' => $file->getClientOriginalName(),
+                'mime' => $file->getMimeType(),
+                'size' => $file->getSize(),
+                'sort_order' => $sort,
+            ]);
+        }
 
         return response()->json($photo, 201);
     }
@@ -239,7 +268,7 @@ class ReportController extends Controller
         $this->authorizeAccess($request, $report, write: true);
         abort_unless($item->report_id === $report->id && $photo->report_item_id === $item->id, 404);
 
-        Storage::disk('public')->delete($photo->path);
+        if ($photo->path) { Storage::disk('public')->delete($photo->path); }
         $photo->delete();
 
         return response()->json(['message' => 'deleted']);

@@ -31,12 +31,19 @@ class StatsController extends Controller
             $itemsQ->whereHas('report', fn ($q) => $q->where('user_id', $request->user()->id));
         }
 
+        // Item perizinan (funnel proses verifikasi teknis) dipisah dari statistik "pemohon".
+        $perizinanQ = (clone $itemsQ)->whereHas('category', fn ($q) => $q->where('is_perizinan', true));
+        $itemsQ->whereHas('category', fn ($q) => $q->where('is_perizinan', false));
+
         $totalReports = (clone $reportsQ)->count();
-        $totalItems = (clone $itemsQ)->count();
+        // "Total Pemohon" = jumlah seluruh pemohon (entri rekap-cepat dihitung sesuai jumlahnya).
+        // Default kolom jumlah=1 ⇒ untuk data lama SUM(jumlah) == count(*).
+        $totalItems = (int) (clone $itemsQ)->sum('jumlah');
+        // Pelanggaran tetap dihitung per-baris kejadian (bukan per-pemohon).
         $totalViolations = (clone $itemsQ)->whereHas('category', fn ($q) => $q->where('is_violation', true))->count();
 
         $byCategory = (clone $itemsQ)
-            ->selectRaw('category_id, count(*) as total')
+            ->selectRaw('category_id, SUM(jumlah) as total')
             ->groupBy('category_id')
             ->with('category:id,name,color')
             ->orderByDesc('total')
@@ -52,7 +59,7 @@ class StatsController extends Controller
         $byBidang = (clone $itemsQ)
             ->join('reports', 'report_items.report_id', '=', 'reports.id')
             ->join('bidangs', 'reports.bidang_id', '=', 'bidangs.id')
-            ->selectRaw('bidangs.name as name, count(*) as total')
+            ->selectRaw('bidangs.name as name, SUM(report_items.jumlah) as total')
             ->groupBy('bidangs.id', 'bidangs.name')
             ->orderByDesc('total')
             ->get();
@@ -60,25 +67,41 @@ class StatsController extends Controller
         // Per Sub Bidang.
         $bySubBidang = (clone $itemsQ)
             ->join('sub_bidangs', 'report_items.sub_bidang_id', '=', 'sub_bidangs.id')
-            ->selectRaw('sub_bidangs.name as name, count(*) as total')
+            ->selectRaw('sub_bidangs.name as name, SUM(report_items.jumlah) as total')
             ->groupBy('sub_bidangs.id', 'sub_bidangs.name')
             ->orderByDesc('total')
             ->get();
 
-        // Top Jenis Layanan.
+        // Top Jenis Layanan — sub di-roll-up ke induknya (COALESCE), jumlah dijumlahkan.
         $byJenisLayanan = (clone $itemsQ)
-            ->join('jenis_layanans', 'report_items.jenis_layanan_id', '=', 'jenis_layanans.id')
-            ->selectRaw('jenis_layanans.name as name, count(*) as total')
-            ->groupBy('jenis_layanans.id', 'jenis_layanans.name')
+            ->join('jenis_layanans as jl', 'report_items.jenis_layanan_id', '=', 'jl.id')
+            ->leftJoin('jenis_layanans as p', 'jl.parent_id', '=', 'p.id')
+            ->selectRaw('COALESCE(p.id, jl.id) as id, COALESCE(p.name, jl.name) as name, SUM(report_items.jumlah) as total')
+            ->groupByRaw('COALESCE(p.id, jl.id), COALESCE(p.name, jl.name)')
             ->orderByDesc('total')
             ->limit(8)
             ->get();
 
-        // Gender pemohon (item pelayanan).
+        // Gender pemohon (hanya entri detail; rekap-cepat tanpa gender tidak masuk).
         $byGender = (clone $itemsQ)
             ->whereNotNull('gender')
-            ->selectRaw('gender, count(*) as total')
+            ->selectRaw('gender, SUM(jumlah) as total')
             ->groupBy('gender')
+            ->get();
+
+        // Rekap Proses Verifikasi Teknis (perizinan) per jenis layanan — di-roll-up ke induk.
+        $byPerizinan = (clone $perizinanQ)
+            ->leftJoin('jenis_layanans as jl', 'report_items.jenis_layanan_id', '=', 'jl.id')
+            ->leftJoin('jenis_layanans as p', 'jl.parent_id', '=', 'p.id')
+            ->selectRaw(
+                "COALESCE(p.name, jl.name, '— Tanpa Layanan —') as name, "
+                .'COALESCE(SUM(report_items.berkas_masuk),0) as berkas_masuk, '
+                .'COALESCE(SUM(report_items.perlu_perbaikan),0) as perlu_perbaikan, '
+                .'COALESCE(SUM(report_items.proses),0) as proses, '
+                .'COALESCE(SUM(report_items.selesai),0) as selesai'
+            )
+            ->groupByRaw("COALESCE(p.name, jl.name, '— Tanpa Layanan —')")
+            ->orderByDesc('berkas_masuk')
             ->get();
 
         return response()->json([
@@ -91,6 +114,7 @@ class StatsController extends Controller
             'by_sub_bidang' => $bySubBidang,
             'by_jenis_layanan' => $byJenisLayanan,
             'by_gender' => $byGender,
+            'by_perizinan' => $byPerizinan,
         ]);
     }
 }

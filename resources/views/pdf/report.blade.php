@@ -68,7 +68,7 @@
     </svg>
   </div>
   <div class="title">
-    <h1>{{ strtoupper($report->title ?: 'LAPORAN HARIAN DPMPTSP') }}</h1>
+    <h1>{{ strtoupper($report->title ?: 'LAPORAN AKTIVITAS KINERJA') }}</h1>
     @if($report->category)
       <h2>KATEGORI: {{ strtoupper($report->category->name) }}</h2>
     @elseif($report->subtitle)
@@ -217,7 +217,7 @@
                 @php
                   $abs = storage_path('app/public/' . $photo->path);
                 @endphp
-                @if(file_exists($abs))
+                @if($photo->path && file_exists($abs))
                   <img src="{{ $abs }}">
                 @endif
               @endforeach

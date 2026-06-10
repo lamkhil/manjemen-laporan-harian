@@ -35,14 +35,14 @@
 <body>
 
 <div class="header">
-  <h1>REKAP LAPORAN HARIAN DPMPTSP</h1>
+  <h1>REKAP LAPORAN AKTIVITAS KINERJA</h1>
   <h2>{{ $period_label }}</h2>
 </div>
 
 <div class="grid">
   <div class="row">
     <div class="col"><div class="card"><div class="label">Total Laporan</div><div class="value">{{ $totals['reports'] }}</div></div></div>
-    <div class="col"><div class="card"><div class="label">Total Item / Entri</div><div class="value">{{ $totals['items'] }}</div></div></div>
+    <div class="col"><div class="card"><div class="label">Total Pemohon</div><div class="value">{{ $totals['items'] }}</div></div></div>
     <div class="col"><div class="card"><div class="label">Total Pelanggaran</div><div class="value" style="color:#dc2626;">{{ $totals['violations'] }}</div></div></div>
     <div class="col"><div class="card"><div class="label">Laporan Pelayanan</div><div class="value" style="color:#0284c7;">{{ $totals['service'] }}</div></div></div>
   </div>
@@ -57,7 +57,7 @@
         <th style="width: 76px;">Tanggal</th>
         <th>Judul / Kategori</th>
         <th>Pembuat</th>
-        <th class="center" style="width: 40px;">Item</th>
+        <th class="center" style="width: 48px;">Pemohon</th>
         <th class="center" style="width: 60px;">Pelanggaran</th>
         <th class="center" style="width: 44px;">Status</th>
       </tr>
@@ -74,7 +74,7 @@
             </div>
           </td>
           <td>{{ $r->user?->name }}</td>
-          <td class="center">{{ $r->items->count() }}</td>
+          <td class="center">{{ $r->items->reject(fn ($i) => $i->category?->is_perizinan)->sum('jumlah') }}</td>
           <td class="center" style="color:#dc2626;">{{ $r->violations_count }}</td>
           <td class="center">
             @if($r->status === 'final')
@@ -86,8 +86,8 @@
         </tr>
         @if($r->category?->is_service && $r->items->count())
           @php
-            $byLoket = $r->items->groupBy(fn ($i) => $i->loket?->name ?: '-')->map->count()->sortDesc();
-            $byJL = $r->items->groupBy(fn ($i) => $i->jenisLayanan?->name ?: ($i->purpose ?: '-'))->map->count()->sortDesc();
+            $byLoket = $r->items->groupBy(fn ($i) => $i->loket?->name ?: '-')->map(fn ($g) => $g->sum('jumlah'))->sortDesc();
+            $byJL = $r->items->groupBy(fn ($i) => $i->jenisLayanan?->parent?->name ?: $i->jenisLayanan?->name ?: ($i->purpose ?: '-'))->map(fn ($g) => $g->sum('jumlah'))->sortDesc();
           @endphp
           <tr class="{{ $idx % 2 == 0 ? '' : 'alt' }}">
             <td></td>
@@ -126,7 +126,7 @@
                   <div class="photo-grid">
                     @foreach($item->photos as $photo)
                       @php $abs = storage_path('app/public/' . $photo->path); @endphp
-                      @if(file_exists($abs))
+                      @if($photo->path && file_exists($abs))
                         <img src="{{ $abs }}">
                       @endif
                     @endforeach
@@ -142,6 +142,8 @@
 @empty
   <div class="muted" style="text-align:center; margin-top: 30px;">Tidak ada laporan pada periode tersebut.</div>
 @endforelse
+
+@include('pdf._funnel', ['rows' => $by_perizinan])
 
 <script type="text/php">
 if (isset($pdf)) {

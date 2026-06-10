@@ -68,4 +68,27 @@ class BidangController extends Controller
 
         return response()->json(['message' => 'deleted']);
     }
+
+    /** Urutan tampilan per-unit (override) — tidak mengubah sort_order asli item. */
+    public function order(Request $request, Bidang $bidang): JsonResponse
+    {
+        $this->authorizeManageMaster($request);
+        $user = $request->user();
+        if (! $user->isAdmin()) {
+            abort_unless($user->isKoordinatorBidang() && $user->bidang_id == $bidang->id, 403, 'Bukan unit Anda.');
+        }
+
+        $data = $request->validate([
+            'type' => 'required|in:category,jenis_layanan,loket',
+            'ids' => 'array',
+            'ids.*' => 'integer',
+        ]);
+
+        $orders = $bidang->display_orders ?? [];
+        $orders[$data['type']] = array_values($data['ids'] ?? []);
+        $bidang->display_orders = $orders;
+        $bidang->save();
+
+        return response()->json($bidang);
+    }
 }

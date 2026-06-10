@@ -1,30 +1,33 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import { getStoredUser } from '../api/auth'
+import { useCachedData } from '../lib/useCachedData'
+import { clearCache } from '../lib/cache'
 import { notify } from '../lib/toast'
 import RelationManager, { pillAktif } from '../components/RelationManager'
 import { TableSkeleton } from '../components/Skeleton'
+import Modal from '../components/Modal'
 
 const empty = { name: '', description: '', is_active: true, sort_order: 0 }
 
 export default function BidangPage() {
   const user = getStoredUser()
   const isAdmin = user?.role === 'admin'
-  const [items, setItems] = useState([])
-  const [categories, setCategories] = useState([])
-  const [loading, setLoading] = useState(false)
+  const { data, loading, refreshing, refetch } = useCachedData('bidangs:list', () =>
+    api.get('/bidangs').then((r) => r.data))
+  const items = data || []
+  const { data: catData } = useCachedData('bidangs:categories', () =>
+    api.get('/categories', { params: { active_only: 1 } }).then((r) => r.data))
+  const categories = catData || []
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(empty)
   const [error, setError] = useState('')
 
-  async function load() {
-    setLoading(true)
-    try { const { data } = await api.get('/bidangs'); setItems(data) }
-    finally { setLoading(false) }
+  function load() {
+    clearCache('aktivitas:refs')
+    return refetch()
   }
-  useEffect(() => { load() }, [])
-  useEffect(() => { api.get('/categories', { params: { active_only: 1 } }).then(({ data }) => setCategories(data)).catch(() => {}) }, [])
 
   function startNew() { setEditing('new'); setForm(empty); setError('') }
   function startEdit(it) { setEditing(it.id); setForm({ ...empty, ...it }); setError('') }
@@ -50,14 +53,18 @@ export default function BidangPage() {
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="page-title">Unit</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="page-title">Unit</h1>
+            {refreshing && <span className="text-xs text-slate-400 animate-pulse">memperbarui…</span>}
+          </div>
           <p className="page-sub mt-0.5">Unit utama: Sekretariat, Penanaman Modal, PTSP.</p>
         </div>
         {isAdmin && <button className="btn-primary" onClick={startNew}>+ Unit</button>}
       </div>
 
-      {editing && (
-        <form className="card p-4 space-y-3" onSubmit={save}>
+      <Modal open={!!editing} onClose={cancel} size="lg"
+        title={editing === 'new' ? 'Tambah Unit' : 'Edit Unit'}>
+        <form className="space-y-3" onSubmit={save}>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
               <label className="label">Nama</label>
@@ -76,12 +83,12 @@ export default function BidangPage() {
             </label>
           </div>
           {error && <div className="text-xs text-red-600">{error}</div>}
-          <div className="flex gap-2">
-            <button className="btn-primary" type="submit">Simpan</button>
+          <div className="flex justify-end gap-2 pt-1">
             <button className="btn-ghost" type="button" onClick={cancel}>Batal</button>
+            <button className="btn-primary" type="submit">Simpan</button>
           </div>
         </form>
-      )}
+      </Modal>
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
@@ -130,12 +137,13 @@ export default function BidangPage() {
           canManage={isAdmin}
           createLabel="Jenis Layanan"
           columns={[
-            { key: 'name', label: 'Nama', render: (r) => <span className="font-medium text-slate-800">{r.name}</span> },
+            { key: 'name', label: 'Nama', render: (r) => <span className="font-medium text-slate-800">{r.parent ? <span className="text-slate-400">{r.parent.name} › </span> : null}{r.name}</span> },
             { key: 'category', label: 'Kategori', render: (r) => r.category ? <span className="pill" style={{ background: (r.category.color || '#e2e8f0') + '22', color: r.category.color || '#475569' }}>{r.category.name}</span> : <span className="text-slate-300">—</span> },
             { key: 'is_active', label: 'Aktif', align: 'center', render: (r) => pillAktif(r.is_active) },
           ]}
           fields={[
             { name: 'name', label: 'Nama', type: 'text', required: true },
+            { name: 'parent_id', label: 'Induk (opsional)', type: 'parent' },
             { name: 'category_id', label: 'Kategori', type: 'select', options: categories.map((c) => ({ value: c.id, label: c.name })) },
             { name: 'description', label: 'Deskripsi', type: 'text', colSpan: 2 },
             { name: 'is_active', label: 'Aktif', type: 'checkbox', default: true },

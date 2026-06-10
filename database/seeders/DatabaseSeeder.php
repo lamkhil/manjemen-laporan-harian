@@ -39,11 +39,8 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        // Urutan penting: kategori & bidang dulu, lalu sub-bidang, lalu jenis layanan.
-        $this->call(CategorySeeder::class);
-        $this->call(BidangSeeder::class);
-        $this->call(SubBidangSeeder::class);
-        $this->call(JenisLayananSeeder::class);
-        $this->call(DemoPelayananSeeder::class);
+        // MppSeeder membangun ulang master (kategori, unit, sub-bidang, loket, jenis
+        // layanan) agar sesuai data nyata MPP, lalu mengisi laporan Juni 2026.
+        $this->call(MppSeeder::class);
     }
 }

@@ -94,6 +94,26 @@ class SubBidangController extends Controller
         return response()->json(['message' => 'deleted']);
     }
 
+    /** Urutan tampilan per sub-bidang (override) — tidak mengubah sort_order asli item. */
+    public function order(Request $request, SubBidang $subBidang): JsonResponse
+    {
+        $this->authorizeManageMaster($request);
+        $this->assertCanManageRecord($request->user(), $subBidang);
+
+        $data = $request->validate([
+            'type' => 'required|in:category,jenis_layanan,loket',
+            'ids' => 'array',
+            'ids.*' => 'integer',
+        ]);
+
+        $orders = $subBidang->display_orders ?? [];
+        $orders[$data['type']] = array_values($data['ids'] ?? []);
+        $subBidang->display_orders = $orders;
+        $subBidang->save();
+
+        return response()->json($subBidang->load('bidang:id,name'));
+    }
+
     protected function scopeToUser($q, User $user): void
     {
         if ($user->isKoordinatorBidang()) {

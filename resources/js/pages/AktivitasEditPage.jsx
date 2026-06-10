@@ -17,6 +17,11 @@ function emptyForm(me) {
     sub_bidang_id: me?.default_sub_bidang_id || '',
     loket_id: me?.default_loket_id || '',
     jenis_layanan_id: '',
+    jumlah: 1,
+    berkas_masuk: '',
+    perlu_perbaikan: '',
+    proses: '',
+    selesai: '',
     nib: '',
     applicant_name: '',
     gender: '',
@@ -49,6 +54,8 @@ export default function AktivitasEditPage() {
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [linkUrl, setLinkUrl] = useState('')
+  const [linkName, setLinkName] = useState('')
 
   async function loadMaster() {
     const [a, b, c, d, e] = await Promise.all([
@@ -59,8 +66,11 @@ export default function AktivitasEditPage() {
       api.get('/bidangs', { params: { active_only: 1 } }),
     ])
     setCategories(a.data); setSubBidangs(b.data); setLokets(c.data); setJenisLayanans(d.data); setBidangs(e.data)
-    // Kategori default ke yang pertama agar tidak pernah kosong (khusus entri baru).
-    if (isNew) setForm((f) => ({ ...f, category_id: f.category_id || a.data[0]?.id || '' }))
+    // Kategori default ke kategori GLOBAL pertama (selalu valid lintas unit).
+    if (isNew) {
+      const firstGlobal = a.data.find((c) => !c.bidang_id && !c.sub_bidang_id) || a.data[0]
+      setForm((f) => ({ ...f, category_id: f.category_id || firstGlobal?.id || '' }))
+    }
     // Sub-bidang user yang belum punya bidang: turunkan bidang dari sub-bidangnya.
     if (isNew && me?.default_sub_bidang_id && !me?.bidang_id) {
       const sub = b.data.find((s) => s.id === me.default_sub_bidang_id)
@@ -84,6 +94,11 @@ export default function AktivitasEditPage() {
         sub_bidang_id: data.sub_bidang_id || '',
         loket_id: data.loket_id || '',
         jenis_layanan_id: data.jenis_layanan_id || '',
+        jumlah: data.jumlah ?? 1,
+        berkas_masuk: data.berkas_masuk ?? '',
+        perlu_perbaikan: data.perlu_perbaikan ?? '',
+        proses: data.proses ?? '',
+        selesai: data.selesai ?? '',
         nib: data.nib || '',
         applicant_name: data.applicant_name || '',
         gender: data.gender || '',
@@ -104,31 +119,70 @@ export default function AktivitasEditPage() {
 
   const catById = useMemo(() => Object.fromEntries(categories.map(c => [c.id, c])), [categories])
   const selectedCat = catById[form.category_id]
-  const isService = !!selectedCat?.is_service
+  // Kategori rekap jumlah (mis. Kehadiran Pemohon MPP): cukup pilih Jenis Layanan + isi jumlah.
+  const isCountOnly = !!selectedCat?.is_count_only
+  const isPerizinan = !!selectedCat?.is_perizinan && !isCountOnly
+  const isService = !!selectedCat?.is_service && !isPerizinan && !isCountOnly
   const isViolation = !!selectedCat?.is_violation
 
   const formBidangId = form.bidang_id ? +form.bidang_id : null
-  // Jenis Layanan = GLOBAL ∪ per-BIDANG (unit terpilih) ∪ spesifik SUB-BIDANG terpilih.
   const subId = form.sub_bidang_id ? +form.sub_bidang_id : null
-  const jenisLayananOptions = jenisLayanans.filter(j => {
-    const isGlobal = !j.bidang_id && !j.sub_bidang_id
-    const isBidang = formBidangId && j.bidang_id === formBidangId && !j.sub_bidang_id
-    const isSub = subId && j.sub_bidang_id === subId
-    return isGlobal || isBidang || isSub
-  })
+
+  // Urutan tampilan per-unit (jika diatur koordinator): sub diutamakan, lalu bidang.
+  const selSub = subBidangs.find(s => s.id === subId)
+  const selBidang = bidangs.find(b => b.id === formBidangId)
+  const unitOrders = (subId && selSub?.display_orders) || selBidang?.display_orders || {}
+  const sortByOrder = (arr, ids) => {
+    if (!ids || !ids.length) return arr
+    const pos = (r) => { const i = ids.indexOf(r.id); return i === -1 ? Number.MAX_SAFE_INTEGER : i }
+    return [...arr].sort((a, b) => pos(a) - pos(b))
+  }
+
+  const selCatId = form.category_id ? +form.category_id : null
+  // JENIS LAYANAN — filter berdasarkan UNIT + KATEGORI terpilih.
+  // Unit (KUMULATIF): GLOBAL + layanan level bidang + layanan spesifik sub terpilih.
+  const jlInUnit = (j) => {
+    if (!j.bidang_id && !j.sub_bidang_id) return true
+    if (subId && j.sub_bidang_id === subId) return true
+    if (formBidangId && j.bidang_id === formBidangId && !j.sub_bidang_id) return true
+    return false
+  }
+  // Kategori: hanya layanan dengan kategori yang dipilih (layanan tanpa kategori tetap tampil).
+  const jenisLayananOptions = sortByOrder(
+    jenisLayanans.filter(j => jlInUnit(j) && (!selCatId || !j.category_id || j.category_id === selCatId)),
+    unitOrders.jenis_layanan,
+  )
+
+  // KATEGORI — KUMULATIF: global + level bidang + spesifik sub, agar kategori milik
+  // bidang (mis. Kehadiran/Perizinan) tetap tersedia walau sub-bidang dipilih.
+  const inCategoryScope = (c) => {
+    if (!c.bidang_id && !c.sub_bidang_id) return true
+    if (subId && c.sub_bidang_id === subId) return true
+    if (formBidangId && c.bidang_id === formBidangId && !c.sub_bidang_id) return true
+    return false
+  }
+  const categoryOptions = sortByOrder(categories.filter(inCategoryScope), unitOrders.category)
+
+  // Bila kategori terpilih jadi di luar cakupan unit, kosongkan.
+  useEffect(() => {
+    if (form.category_id && selectedCat && !inCategoryScope(selectedCat)) {
+      setForm(f => ({ ...f, category_id: '' }))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.bidang_id, form.sub_bidang_id])
 
   // Sub bidang difilter ke bidang terpilih.
   const subBidangOptions = subBidangs.filter(s => !formBidangId || s.bidang_id === formBidangId)
   const lockSubBidang = !!me?.default_sub_bidang_id
   const lockBidang = !!me?.bidang_id || lockSubBidang // sub-bidang terkunci ⇒ bidang ikut terkunci
 
-  function lokestForSubBidang(subBidangId) {
-    if (!subBidangId) return lokets
-    return lokets.filter(l => l.sub_bidang_id === +subBidangId)
-  }
-
-  const availableLokets = lokestForSubBidang(form.sub_bidang_id)
-  const subBidangHasLokets = !!form.sub_bidang_id && availableLokets.length > 0
+  // Loket mengikuti unit terpilih:
+  // - Sub Bidang dipilih → loket milik sub itu.
+  // - Bidang saja dipilih → semua loket di bawah bidang itu.
+  const availableLokets = subId
+    ? lokets.filter(l => l.sub_bidang_id === subId)
+    : (formBidangId ? lokets.filter(l => l.sub_bidang?.bidang_id === formBidangId) : [])
+  const subBidangHasLokets = availableLokets.length > 0
 
   async function save(e) {
     e?.preventDefault()
@@ -140,6 +194,7 @@ export default function AktivitasEditPage() {
       const payload = { ...form }
       Object.keys(payload).forEach(k => { if (payload[k] === '') payload[k] = null })
       if (!payload.time) delete payload.time
+      payload.jumlah = Math.max(1, +payload.jumlah || 1)
       if (isNew) {
         const { data } = await api.post('/aktivitas', payload)
         notify('Aktivitas tersimpan.')
@@ -157,15 +212,32 @@ export default function AktivitasEditPage() {
   }
 
   async function uploadPhoto(file) {
-    if (isNew) { notify('Simpan dulu sebelum unggah foto.', 'info'); return }
+    if (isNew) { notify('Simpan dulu sebelum mengunggah lampiran.', 'info'); return }
     const fd = new FormData()
     fd.append('photo', file)
-    await api.post(`/aktivitas/${id}/photos`, fd, { headers: { 'Content-Type': 'multipart/form-data' } })
-    loadItem()
+    try {
+      await api.post(`/aktivitas/${id}/photos`, fd, { headers: { 'Content-Type': 'multipart/form-data' } })
+      loadItem()
+    } catch (err) {
+      notify(err?.response?.data?.message || 'Gagal mengunggah lampiran.', 'error')
+    }
+  }
+
+  async function addLink() {
+    if (isNew) { notify('Simpan dulu sebelum menambah link.', 'info'); return }
+    const url = (linkUrl || '').trim()
+    if (!url) return
+    try {
+      await api.post(`/aktivitas/${id}/photos`, { link: url, link_name: linkName.trim() || undefined })
+      setLinkUrl(''); setLinkName('')
+      loadItem()
+    } catch (err) {
+      notify(err?.response?.data?.message || 'Link tidak valid.', 'error')
+    }
   }
 
   async function removePhoto(photoId) {
-    if (!confirm('Hapus foto?')) return
+    if (!confirm('Hapus lampiran ini?')) return
     await api.delete(`/aktivitas/${id}/photos/${photoId}`)
     loadItem()
   }
@@ -203,13 +275,13 @@ return (
             <Select value={form.sub_bidang_id || ''} disabled={lockSubBidang || !form.bidang_id}
               placeholder="— Tidak ada —" clearable
               options={subBidangOptions.map(s => ({ value: s.id, label: s.name }))}
-              onChange={(v) => setForm({ ...form, sub_bidang_id: v, loket_id: '', location: '' })} />
+              onChange={(v) => setForm({ ...form, sub_bidang_id: v, loket_id: '', location: '', jenis_layanan_id: '' })} />
           </div>
           <div>
             <label className="label">Kategori<Req /></label>
             <Select value={form.category_id} placeholder={categories.length ? '— Pilih —' : 'Memuat…'}
-              options={categories.map(c => ({ value: c.id, label: c.name }))}
-              onChange={(v) => setForm({ ...form, category_id: v ? +v : '' })} />
+              options={categoryOptions.map(c => ({ value: c.id, label: c.name }))}
+              onChange={(v) => setForm({ ...form, category_id: v ? +v : '', jenis_layanan_id: '' })} />
           </div>
           <div>
             <label className="label">Tanggal<Req /></label>
@@ -226,14 +298,75 @@ return (
             </div>
           )}
 
-          {isService ? (
+          {isCountOnly ? (
             <>
-              {subBidangHasLokets ? (
+              <div className="sm:col-span-2 lg:col-span-2">
+                <label className="label">Jenis Layanan<Req /></label>
+                <Select value={form.jenis_layanan_id || ''} placeholder="— Pilih layanan / agensi —" clearable
+                  options={jenisLayananOptions.map(j => ({ value: j.id, label: `${j.parent ? j.parent.name + ' › ' : ''}${j.name}` }))}
+                  onChange={(v) => {
+                    const jl = jenisLayananOptions.find(j => j.id === +v)
+                    setForm({ ...form, jenis_layanan_id: v, purpose: jl?.name || form.purpose })
+                  }} />
+              </div>
+              <div>
+                <label className="label">Jumlah Pemohon<Opt /></label>
+                <input type="number" min="1" className="input" value={form.jumlah}
+                  onChange={(e) => setForm({ ...form, jumlah: Math.max(1, +e.target.value || 1) })} />
+              </div>
+            </>
+          ) : isPerizinan ? (
+            <>
+              <div className="sm:col-span-2 lg:col-span-2">
+                <label className="label">Jenis Layanan<Req /></label>
+                <Select value={form.jenis_layanan_id || ''} placeholder="— Pilih layanan PTSP —" clearable
+                  options={jenisLayananOptions.map(j => ({ value: j.id, label: `${j.parent ? j.parent.name + ' › ' : ''}${j.name}` }))}
+                  onChange={(v) => {
+                    const jl = jenisLayananOptions.find(j => j.id === +v)
+                    setForm({ ...form, jenis_layanan_id: v, purpose: jl?.name || form.purpose })
+                  }} />
+              </div>
+              <div>
+                <label className="label">Berkas Masuk<Opt /></label>
+                <input type="number" min="0" className="input" value={form.berkas_masuk}
+                  onChange={(e) => setForm({ ...form, berkas_masuk: e.target.value })} placeholder="0" />
+              </div>
+              <div>
+                <label className="label">Perlu Perbaikan<Opt /></label>
+                <input type="number" min="0" className="input" value={form.perlu_perbaikan}
+                  onChange={(e) => setForm({ ...form, perlu_perbaikan: e.target.value })} placeholder="0" />
+              </div>
+              <div>
+                <label className="label">Proses (Verifikasi Teknis)<Opt /></label>
+                <input type="number" min="0" className="input" value={form.proses}
+                  onChange={(e) => setForm({ ...form, proses: e.target.value })} placeholder="0" />
+              </div>
+              <div>
+                <label className="label">Perizinan Selesai<Opt /></label>
+                <input type="number" min="0" className="input" value={form.selesai}
+                  onChange={(e) => setForm({ ...form, selesai: e.target.value })} placeholder="0" />
+              </div>
+            </>
+          ) : isService ? (
+            <>
+            <div>
+              <label className="label">Jenis Layanan<Opt /></label>
+              <Select value={form.jenis_layanan_id || ''} placeholder="— Pilih —" clearable
+                options={jenisLayananOptions.map(j => ({ value: j.id, label: `${j.parent ? j.parent.name + ' › ' : ''}${j.name}${j.category ? ` · ${j.category.name}` : ''}` }))}
+                onChange={(v) => {
+                  const jl = jenisLayananOptions.find(j => j.id === +v)
+                  setForm({ ...form, jenis_layanan_id: v, purpose: jl?.name || form.purpose, category_id: jl?.category_id || form.category_id })
+                }} />
+            </div>
+            {subBidangHasLokets ? (
               <div>
                 <label className="label">Loket<Opt /></label>
                 <Select value={form.loket_id || ''} placeholder="— Pilih —" clearable
-                  options={availableLokets.map(l => ({ value: l.id, label: l.name }))}
-                  onChange={(v) => setForm({ ...form, loket_id: v })} />
+                  options={availableLokets.map(l => ({ value: l.id, label: l.sub_bidang && !subId ? `${l.name} · ${l.sub_bidang.name}` : l.name }))}
+                  onChange={(v) => {
+                    const lk = availableLokets.find(l => l.id === +v)
+                    setForm({ ...form, loket_id: v, sub_bidang_id: form.sub_bidang_id || lk?.sub_bidang_id || '' })
+                  }} />
               </div>
             ) : (
               <div>
@@ -241,15 +374,6 @@ return (
                 <input className="input" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="cth. Meeting Hall Siola R.203" />
               </div>
             )}
-            <div>
-              <label className="label">Jenis Layanan<Opt /></label>
-              <Select value={form.jenis_layanan_id || ''} placeholder="— Pilih —" clearable
-                options={jenisLayananOptions.map(j => ({ value: j.id, label: `${j.name}${j.category ? ` · ${j.category.name}` : ''}` }))}
-                onChange={(v) => {
-                  const jl = jenisLayananOptions.find(j => j.id === +v)
-                  setForm({ ...form, jenis_layanan_id: v, purpose: jl?.name || form.purpose, category_id: jl?.category_id || form.category_id })
-                }} />
-            </div>
             <div>
               <label className="label">Keperluan<Opt /></label>
               <input className="input" value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} placeholder="cth. PERIZINAN" />
@@ -325,14 +449,23 @@ return (
 
       {!isNew && item && (
         <div className="card p-4 space-y-4">
-          <div className="font-semibold">Lampiran</div>
+          <div className="font-semibold">Lampiran <span className="text-xs font-normal text-slate-400">(foto, file, atau link)</span></div>
           <div>
-            <div className="text-sm text-slate-600 mb-2">Foto Kegiatan</div>
             <div className="flex flex-wrap gap-2">
               {(item.photos || []).map((p) => (
                 <div key={p.id} className="relative group">
-                  <img src={p.url} alt="" className="w-24 h-24 object-cover rounded-md border border-slate-200" />
-                  <button onClick={() => removePhoto(p.id)} className="absolute -top-1 -right-1 bg-red-600 text-white text-xs w-5 h-5 rounded-full opacity-0 group-hover:opacity-100">×</button>
+                  {p.is_image ? (
+                    <a href={p.url} target="_blank" rel="noreferrer">
+                      <img src={p.url} alt="" className="w-24 h-24 object-cover rounded-md border border-slate-200" />
+                    </a>
+                  ) : (
+                    <a href={p.url} target="_blank" rel="noreferrer"
+                      className="w-24 h-24 grid place-items-center gap-1 rounded-md border border-slate-200 bg-slate-50 text-center px-1 hover:bg-slate-100">
+                      <span className="text-2xl">{p.is_link ? '🔗' : '📄'}</span>
+                      <span className="text-[10px] text-slate-600 leading-tight line-clamp-2 break-all">{p.original_name || (p.is_link ? 'Link' : 'File')}</span>
+                    </a>
+                  )}
+                  <button type="button" onClick={() => removePhoto(p.id)} className="absolute -top-1 -right-1 bg-red-600 text-white text-xs w-5 h-5 rounded-full opacity-0 group-hover:opacity-100">×</button>
                 </div>
               ))}
               <label className="w-24 h-24 grid place-items-center gap-1 border-2 border-dashed border-slate-300 rounded-md text-[11px] text-slate-500 cursor-pointer hover:bg-slate-50 hover:border-brand-300 text-center px-1">
@@ -342,12 +475,22 @@ return (
               </label>
               <label className="w-24 h-24 grid place-items-center gap-1 border-2 border-dashed border-slate-300 rounded-md text-[11px] text-slate-500 cursor-pointer hover:bg-slate-50 hover:border-brand-300 text-center px-1">
                 <svg className="w-6 h-6 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M4 5h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1z" /><path d="M3 16l5-5 4 4 3-3 6 6" strokeLinecap="round" strokeLinejoin="round" /><circle cx="9" cy="9" r="1.5" /></svg>
-                Galeri / File
-                <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files[0] && uploadPhoto(e.target.files[0])} />
+                Foto / File
+                <input type="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.zip,.rar" className="hidden" onChange={(e) => e.target.files[0] && uploadPhoto(e.target.files[0])} />
               </label>
             </div>
           </div>
 
+          <div className="border-t border-slate-100 pt-3">
+            <div className="text-sm text-slate-600 mb-2">Tambah Link (mis. Google Drive)</div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input className="input sm:flex-1" type="url" value={linkUrl} placeholder="https://drive.google.com/…"
+                onChange={(e) => setLinkUrl(e.target.value)} />
+              <input className="input sm:w-48" value={linkName} placeholder="Nama (opsional)"
+                onChange={(e) => setLinkName(e.target.value)} />
+              <button type="button" className="btn-ghost" onClick={addLink} disabled={!linkUrl.trim()}>+ Link</button>
+            </div>
+          </div>
         </div>
       )}
     </div>

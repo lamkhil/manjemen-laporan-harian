@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 
 class JenisLayananController extends Controller
 {
-    protected array $eager = ['bidang:id,name', 'subBidang:id,name,bidang_id', 'category:id,name,color'];
+    protected array $eager = ['bidang:id,name', 'subBidang:id,name,bidang_id', 'category:id,name,color', 'parent:id,name'];
 
     public function index(Request $request): JsonResponse
     {
@@ -61,6 +61,7 @@ class JenisLayananController extends Controller
             'bidang_id' => 'nullable|exists:bidangs,id',
             'sub_bidang_id' => 'nullable|exists:sub_bidangs,id',
             'category_id' => 'nullable|exists:categories,id',
+            'parent_id' => 'nullable|exists:jenis_layanans,id',
             'name' => 'required|string|max:255',
             'description' => 'nullable|string|max:255',
             'is_active' => 'boolean',
@@ -84,6 +85,7 @@ class JenisLayananController extends Controller
             'bidang_id' => 'nullable|exists:bidangs,id',
             'sub_bidang_id' => 'nullable|exists:sub_bidangs,id',
             'category_id' => 'nullable|exists:categories,id',
+            'parent_id' => 'nullable|exists:jenis_layanans,id',
             'name' => 'sometimes|string|max:255',
             'description' => 'nullable|string|max:255',
             'is_active' => 'boolean',
@@ -95,6 +97,13 @@ class JenisLayananController extends Controller
             unset($data['bidang_id'], $data['sub_bidang_id']);
         } elseif (array_key_exists('sub_bidang_id', $data) && ! empty($data['sub_bidang_id'])) {
             $data['bidang_id'] = SubBidang::find($data['sub_bidang_id'])?->bidang_id;
+        }
+
+        // Anak mewarisi cakupan induk (induk menentukan bidang & sub-bidang).
+        $data = $this->inheritParentScope($data);
+        // Cegah self-parenting.
+        if (array_key_exists('parent_id', $data) && (int) $data['parent_id'] === $jenisLayanan->id) {
+            $data['parent_id'] = null;
         }
 
         $jenisLayanan->update($data);
@@ -125,6 +134,28 @@ class JenisLayananController extends Controller
             $data['bidang_id'] = SubBidang::find($data['sub_bidang_id'])?->bidang_id;
         } elseif ($user->isKoordinatorBidang()) {
             $data['bidang_id'] = $user->bidang_id;
+        }
+
+        // Jika punya induk, cakupan mengikuti induk (induk yang menang).
+        return $this->inheritParentScope($data);
+    }
+
+    /**
+     * Anak jenis layanan mewarisi cakupan (bidang/sub-bidang) dari induknya.
+     * Kategori diwarisi hanya bila anak belum menentukan kategori sendiri.
+     */
+    protected function inheritParentScope(array $data): array
+    {
+        if (empty($data['parent_id'])) {
+            return $data;
+        }
+        $parent = JenisLayanan::find($data['parent_id']);
+        if ($parent) {
+            $data['bidang_id'] = $parent->bidang_id;
+            $data['sub_bidang_id'] = $parent->sub_bidang_id;
+            if (empty($data['category_id'])) {
+                $data['category_id'] = $parent->category_id;
+            }
         }
 
         return $data;

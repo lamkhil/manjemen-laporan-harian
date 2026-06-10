@@ -1,9 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useState, lazy, Suspense } from 'react'
 import { Link } from 'react-router-dom'
-import { api } from '../api/client'
-import { getStoredUser } from '../api/auth'
-import DashboardCharts from '../components/DashboardCharts'
+import { api, apiBase } from '../api/client'
+import { getStoredUser, getToken } from '../api/auth'
+import { useCachedData } from '../lib/useCachedData'
+import { notify } from '../lib/toast'
 import Skeleton, { StatCardSkeleton, ChartCardSkeleton } from '../components/Skeleton'
+import ActionGroup from '../components/ActionGroup'
+import PeriodFilter from '../components/PeriodFilter'
+
+// recharts berat → dimuat terpisah, hanya saat Beranda dibuka.
+const DashboardCharts = lazy(() => import('../components/DashboardCharts'))
 
 function StatCard({ label, value, icon, tone = 'blue' }) {
   const tones = {
@@ -25,35 +31,92 @@ function StatCard({ label, value, icon, tone = 'blue' }) {
   )
 }
 
+function PerizinanTable({ rows }) {
+  const n = (v) => Number(v) || 0
+  const tot = rows.reduce((a, r) => ({
+    berkas_masuk: a.berkas_masuk + n(r.berkas_masuk),
+    perlu_perbaikan: a.perlu_perbaikan + n(r.perlu_perbaikan),
+    proses: a.proses + n(r.proses),
+    selesai: a.selesai + n(r.selesai),
+  }), { berkas_masuk: 0, perlu_perbaikan: 0, proses: 0, selesai: 0 })
+  return (
+    <div className="card overflow-hidden">
+      <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 font-semibold text-sm">
+        Rekap Proses Verifikasi Teknis (Perizinan)
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm min-w-[560px]">
+          <thead className="bg-slate-50 text-slate-600 text-xs">
+            <tr>
+              <th className="p-2 text-left">Jenis Layanan</th>
+              <th className="p-2 text-center w-28">Berkas Masuk</th>
+              <th className="p-2 text-center w-28">Perlu Perbaikan</th>
+              <th className="p-2 text-center w-24">Proses</th>
+              <th className="p-2 text-center w-24">Selesai</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i} className="border-t border-slate-100">
+                <td className="p-2 font-medium text-slate-700">{r.name}</td>
+                <td className="p-2 text-center">{n(r.berkas_masuk)}</td>
+                <td className="p-2 text-center text-amber-700">{n(r.perlu_perbaikan)}</td>
+                <td className="p-2 text-center text-blue-700">{n(r.proses)}</td>
+                <td className="p-2 text-center text-emerald-700">{n(r.selesai)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="border-t-2 border-slate-200 bg-slate-50 font-semibold">
+              <td className="p-2">Total Keseluruhan</td>
+              <td className="p-2 text-center">{tot.berkas_masuk}</td>
+              <td className="p-2 text-center text-amber-700">{tot.perlu_perbaikan}</td>
+              <td className="p-2 text-center text-blue-700">{tot.proses}</td>
+              <td className="p-2 text-center text-emerald-700">{tot.selesai}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  )
+}
+
 export default function DashboardPage() {
   const user = getStoredUser()
   const today = new Date().toISOString().slice(0, 10)
-  const [from, setFrom] = useState(today)
-  const [to, setTo] = useState(today)
-  const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(false)
-  const [activities, setActivities] = useState([])
-  const [activitiesLoading, setActivitiesLoading] = useState(false)
 
-  async function load() {
-    setLoading(true)
-    try {
-      const { data } = await api.get('/stats/summary', { params: { from, to } })
-      setData(data)
-    } finally { setLoading(false) }
+  // Filter periode (lewat komponen PeriodFilter).
+  const [period, setPeriod] = useState({ rekapFrom: today, rekapTo: today })
+  const from = period.rekapFrom
+  const to = period.rekapTo
+
+  async function downloadBlob(url, filename) {
+    const r = await fetch(url, { headers: { Authorization: `Bearer ${getToken()}` } })
+    if (!r.ok) throw new Error('Gagal')
+    const b = await r.blob()
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(b); a.download = filename; a.click(); URL.revokeObjectURL(a.href)
   }
+  const suffix = from === to ? from : `${from}-sd-${to}`
+  const exportRingkas = () => downloadBlob(`${apiBase}/reports-rekap/pdf?from=${from}&to=${to}`, `rekap-${suffix}.pdf`).catch(() => notify('Gagal mengunduh ringkasan.', 'error'))
+  const exportDetail = () => downloadBlob(`${apiBase}/aktivitas/export?from=${from}&to=${to}`, `aktivitas-${suffix}.xlsx`).catch(() => notify('Gagal mengunduh detail.', 'error'))
 
-  async function loadActivities() {
-    setActivitiesLoading(true)
-    try {
+  // Stale-while-revalidate: saat kembali ke beranda, data lama tampil seketika
+  // sementara data terbaru diambil di latar belakang lalu diperbarui.
+  const { data, loading, refreshing } = useCachedData(
+    `dashboard:summary:${from}:${to}`,
+    () => api.get('/stats/summary', { params: { from, to } }).then((r) => r.data),
+  )
+
+  const { data: actResp, loading: activitiesLoading } = useCachedData(
+    `dashboard:activities:${from}:${to}:${user?.role || ''}`,
+    () => {
       const params = { per_page: 30, from, to }
       if (user?.role === 'admin') params.all = 1
-      const { data } = await api.get('/aktivitas', { params })
-      setActivities(data?.data || [])
-    } finally { setActivitiesLoading(false) }
-  }
-
-  useEffect(() => { load(); loadActivities() }, [from, to])
+      return api.get('/aktivitas', { params }).then((r) => r.data)
+    },
+  )
+  const activities = actResp?.data || []
 
   const violations = data?.total_violations || 0
   const totalItems = data?.total_items || 0
@@ -62,22 +125,21 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col md:flex-row md:items-end gap-3 md:justify-between">
+      <div className="flex flex-col md:flex-row md:items-start gap-3 md:justify-between">
         <div>
-          <h1 className="text-xl font-bold">Beranda</h1>
-          <p className="text-sm text-slate-500">Ringkasan laporan harian DPMPTSP.</p>
-        </div>
-        <div className="flex gap-2 items-end">
-          <div>
-            <label className="label">Dari</label>
-            <input type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-bold">Beranda</h1>
+            {refreshing && <span className="text-xs text-slate-400 animate-pulse">memperbarui…</span>}
           </div>
-          <div>
-            <label className="label">Sampai</label>
-            <input type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} />
-          </div>
+          <p className="text-sm text-slate-500">Ringkasan Laporan dan Portal Catatan Aktivitas Kinerja.</p>
         </div>
+        <ActionGroup label="Export" icon="⬇️" items={[
+          { label: 'Ringkas (PDF rekap)', icon: '📋', onClick: exportRingkas },
+          { label: 'Detail (Excel)', icon: '🧾', onClick: exportDetail },
+        ]} />
       </div>
+
+      <PeriodFilter onChange={setPeriod} />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {loading ? (
@@ -85,7 +147,7 @@ export default function DashboardPage() {
         ) : (
           <>
             <StatCard label="Total Laporan" value={data?.total_reports || 0} icon="📄" tone="blue" />
-            <StatCard label="Total Item Aktivitas" value={totalItems} icon="📋" tone="violet" />
+            <StatCard label="Total Pemohon" value={totalItems} icon="📋" tone="violet" />
             <StatCard label="Total Pelanggaran" value={violations} icon="⚠️" tone="red" />
             <StatCard label="Persentase Pelanggaran" value={`${pct}%`} icon="🎯" tone="amber" />
             <StatCard label="Aktivitas Terbanyak" value={top.length > 18 ? top.slice(0, 18) + '…' : top} icon="📊" tone="green" />
@@ -96,7 +158,11 @@ export default function DashboardPage() {
 
       {loading
         ? <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">{Array.from({ length: 4 }).map((_, i) => <ChartCardSkeleton key={i} />)}</div>
-        : <DashboardCharts data={data} />}
+        : <Suspense fallback={<div className="grid grid-cols-1 lg:grid-cols-2 gap-4">{Array.from({ length: 4 }).map((_, i) => <ChartCardSkeleton key={i} />)}</div>}>
+            <DashboardCharts data={data} />
+          </Suspense>}
+
+      {!loading && data?.by_perizinan?.length > 0 && <PerizinanTable rows={data.by_perizinan} />}
 
       <div className="card overflow-hidden">
         <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between">

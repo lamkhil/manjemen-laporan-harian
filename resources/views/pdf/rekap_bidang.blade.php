@@ -37,7 +37,8 @@
   <h2>Tanggal : {{ $period_label }}</h2>
 </div>
 
-@if($totals['items'] > 0)
+@if($totals['items'] > 0 || count($by_perizinan) > 0)
+  @if($totals['items'] > 0)
   <div class="section">
     <h3>Rekap Per Loket</h3>
     @forelse($by_loket as $name => $count)
@@ -91,7 +92,7 @@
       <tbody>
         @php $rowIdx = 0; @endphp
         @foreach($reports as $rep)
-          @foreach($rep->items as $item)
+          @foreach($rep->items->reject(fn ($i) => $i->category?->is_perizinan) as $item)
             @php $rowIdx++; @endphp
             <tr class="{{ $rowIdx % 2 == 0 ? 'alt' : '' }}">
               <td class="center">{{ $rowIdx }}</td>
@@ -109,6 +110,8 @@
                   <div>{{ $item->applicant_name }}{{ $item->gender ? ' ('.$item->gender.')' : '' }}</div>
                   @if($item->company)<div class="muted">{{ $item->company }}</div>@endif
                   @if($item->complaint)<div class="muted">Aduan: {{ \Illuminate\Support\Str::limit($item->complaint, 80) }}</div>@endif
+                @elseif(($item->jumlah ?? 1) > 1)
+                  <div><b>{{ $item->jumlah }}</b> pemohon</div>
                 @else
                   <div>{{ $item->location ?: '-' }}</div>
                   @if($item->notes)<div class="muted">{{ \Illuminate\Support\Str::limit($item->notes, 80) }}</div>@endif
@@ -120,7 +123,7 @@
                   <div class="photo-grid">
                     @foreach($item->photos as $photo)
                       @php $abs = storage_path('app/public/' . $photo->path); @endphp
-                      @if(file_exists($abs))
+                      @if($photo->path && file_exists($abs))
                         <img src="{{ $abs }}">
                       @endif
                     @endforeach
@@ -135,6 +138,9 @@
       </tbody>
     </table>
   </div>
+  @endif
+
+  @include('pdf._funnel', ['rows' => $by_perizinan])
 @else
   <div class="section">
     <div class="muted" style="text-align: center; padding: 40px 0;">Tidak ada aktivitas pada periode tersebut.</div>

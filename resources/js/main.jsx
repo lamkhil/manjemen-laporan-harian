@@ -11,3 +11,16 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     </BrowserRouter>
   </React.StrictMode>,
 )
+
+// Sembunyikan splash awal (#boot di index.html) setelah aplikasi siap dirender,
+// dengan jeda minimal agar tidak berkedip terlalu cepat.
+;(function hideBootSplash() {
+  const boot = document.getElementById('boot')
+  if (!boot) return
+  const remove = () => {
+    boot.classList.add('boot-hide')
+    setTimeout(() => boot.remove(), 550)
+  }
+  // Tunggu satu frame (app sudah paint) + jeda minimal 600ms.
+  requestAnimationFrame(() => setTimeout(remove, 600))
+})()

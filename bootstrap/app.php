@@ -14,6 +14,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->statefulApi();
+
+        // Bungkus semua response JSON /api menjadi amplop {status, message, data}.
+        $middleware->appendToGroup('api', \App\Http\Middleware\JsonResponseEnvelope::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

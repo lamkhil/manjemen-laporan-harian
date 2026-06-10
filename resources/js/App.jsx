@@ -1,18 +1,29 @@
-import { useState } from 'react'
+import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
-import SplashScreen from './components/SplashScreen'
-import LoginPage from './pages/LoginPage'
-import DashboardPage from './pages/DashboardPage'
-import CategoriesPage from './pages/CategoriesPage'
-import BidangPage from './pages/BidangPage'
-import BidangDetailPage from './pages/BidangDetailPage'
-import SubBidangDetailPage from './pages/SubBidangDetailPage'
-import UsersPage from './pages/UsersPage'
-import AktivitasPage from './pages/AktivitasPage'
-import AktivitasEditPage from './pages/AktivitasEditPage'
-import ReportPrintPage from './pages/ReportPrintPage'
 import Layout from './components/Layout'
 import { getToken, getStoredUser, isAdmin, canManageMaster } from './api/auth'
+
+// Code-splitting: tiap halaman jadi chunk terpisah → load awal lebih kecil & cepat.
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const DashboardPage = lazy(() => import('./pages/DashboardPage'))
+const CategoriesPage = lazy(() => import('./pages/CategoriesPage'))
+const BidangPage = lazy(() => import('./pages/BidangPage'))
+const BidangDetailPage = lazy(() => import('./pages/BidangDetailPage'))
+const SubBidangDetailPage = lazy(() => import('./pages/SubBidangDetailPage'))
+const UsersPage = lazy(() => import('./pages/UsersPage'))
+const AktivitasPage = lazy(() => import('./pages/AktivitasPage'))
+const AktivitasEditPage = lazy(() => import('./pages/AktivitasEditPage'))
+const ProfilePage = lazy(() => import('./pages/ProfilePage'))
+const DocsPage = lazy(() => import('./pages/DocsPage'))
+const ReportPrintPage = lazy(() => import('./pages/ReportPrintPage'))
+
+function PageLoader() {
+  return (
+    <div className="grid place-items-center py-20">
+      <div className="w-8 h-8 rounded-full border-[3px] border-slate-200 border-t-brand-600 animate-spin" />
+    </div>
+  )
+}
 
 function Protected({ children }) {
   if (!getToken()) return <Navigate to="/login" replace />
@@ -34,31 +45,31 @@ function ManageRoute({ children }) {
 }
 
 export default function App() {
-  // Splash hanya saat buka aplikasi dalam kondisi belum login.
-  const [showSplash, setShowSplash] = useState(() => !getToken())
-
   return (
     <>
-      {showSplash && <SplashScreen onDone={() => setShowSplash(false)} />}
+      <Suspense fallback={<PageLoader />}>
       <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/docs" element={<DocsPage />} />
       <Route path="/print/:id" element={<Protected><ReportPrintPage /></Protected>} />
       <Route element={<Protected><Layout /></Protected>}>
         <Route path="/" element={<Navigate to="/aktivitas" replace />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/categories" element={<AdminRoute><CategoriesPage /></AdminRoute>} />
         <Route path="/bidangs" element={<AdminRoute><BidangPage /></AdminRoute>} />
-        <Route path="/users" element={<AdminRoute><UsersPage /></AdminRoute>} />
+        <Route path="/users" element={<ManageRoute><UsersPage /></ManageRoute>} />
         <Route path="/bidangs/:id" element={<ManageRoute><BidangDetailPage /></ManageRoute>} />
         <Route path="/sub-bidangs/:id" element={<ManageRoute><SubBidangDetailPage /></ManageRoute>} />
         <Route path="/aktivitas" element={<AktivitasPage />} />
         <Route path="/aktivitas/new" element={<AktivitasEditPage />} />
         <Route path="/aktivitas/:id" element={<AktivitasEditPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
         <Route path="/reports" element={<Navigate to="/aktivitas" replace />} />
         <Route path="/reports/new" element={<Navigate to="/aktivitas/new" replace />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </>
   )
 }

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useNavigate, useLocation, Link } from 'react-router-dom'
 import { logout, getStoredUser, isAdmin, canManageMaster, roleLabel } from '../api/auth'
 import { ToastHost } from '../lib/toast'
 import NotificationBell from './NotificationBell'
@@ -13,6 +13,7 @@ const I = {
   pin: 'M12 21s7-5.5 7-11a7 7 0 10-14 0c0 5.5 7 11 7 11z M12 10a1.5 1.5 0 100-3 1.5 1.5 0 000 3z',
   window: 'M4 5h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1zM3 9h18',
   users: 'M17 21v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M11 7a4 4 0 11-8 0 4 4 0 018 0zM21 21v-2a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8',
+  book: 'M4 19.5A2.5 2.5 0 016.5 17H20M4 19.5A2.5 2.5 0 006.5 22H20V2H6.5A2.5 2.5 0 004 4.5v15z',
 }
 
 function NavIcon({ d }) {
@@ -50,8 +51,12 @@ export default function Layout() {
     },
     {
       title: 'Sistem',
-      show: admin,
-      items: [admin && { to: '/users', label: 'Pegawai', icon: I.users }].filter(Boolean),
+      show: admin || canManage,
+      items: [(admin || canManage) && { to: '/users', label: 'Pegawai', icon: I.users }].filter(Boolean),
+    },
+    {
+      title: null,
+      items: [{ to: '/docs', label: 'Panduan', icon: I.book }],
     },
   ]
 
@@ -163,7 +168,11 @@ export default function Layout() {
                       <div className="text-xs text-slate-400 truncate">{user?.email || user?.nip}</div>
                       <span className="pill bg-brand-50 text-brand-700 mt-2">{roleLabel(user?.role)}</span>
                     </div>
-                    <button onClick={handleLogout} className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50">
+                    <Link to="/profile" className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50">
+                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c0-3.3 3.6-6 8-6s8 2.7 8 6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                      Pengaturan Profil
+                    </Link>
+                    <button onClick={handleLogout} className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 border-t border-slate-100">
                       <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M16 17l5-5-5-5M21 12H9M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" strokeLinecap="round" strokeLinejoin="round" /></svg>
                       Keluar
                     </button>
@@ -180,6 +189,15 @@ export default function Layout() {
           </div>
         </main>
       </div>
+
+      {/* FAB global: Aktivitas Baru (disembunyikan saat sudah di form aktivitas) */}
+      {!location.pathname.startsWith('/aktivitas/') && (
+        <Link to="/aktivitas/new" aria-label="Aktivitas Baru"
+          className="fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-brand-600 text-white shadow-lg shadow-brand-600/30 hover:bg-brand-700 active:scale-95 transition pl-4 pr-5 h-14">
+          <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
+          <span className="font-semibold text-sm hidden sm:block">Aktivitas Baru</span>
+        </Link>
+      )}
 
       <ToastHost />
     </div>

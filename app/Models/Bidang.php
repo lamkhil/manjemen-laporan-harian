@@ -16,6 +16,7 @@ class Bidang extends Model
         'description',
         'is_active',
         'sort_order',
+        'display_orders',
     ];
 
     protected function casts(): array
@@ -23,6 +24,7 @@ class Bidang extends Model
         return [
             'is_active' => 'boolean',
             'sort_order' => 'integer',
+            'display_orders' => 'array',
         ];
     }
 

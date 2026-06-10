@@ -136,10 +136,10 @@ export default function LoginPage() {
 
         <div className="relative max-w-md">
           <h2 className="text-3xl font-bold leading-tight tracking-tight">
-            Sistem Laporan Harian<br />Pelayanan Terpadu.
+            Laporan dan Portal Catatan<br />Aktivitas Kinerja.
           </h2>
           <p className="mt-3 text-sm text-blue-100/90 leading-relaxed">
-            Catat, pantau, dan rekap aktivitas pelayanan harian setiap unit dalam satu platform terpusat.
+            Catat, pantau, dan rekap aktivitas kinerja pelayanan setiap unit dalam satu platform terpusat.
           </p>
           <ul className="mt-8 space-y-3">
             <FeatureItem>Pencatatan aktivitas per unit & sub bidang</FeatureItem>

@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { api, apiBase } from '../api/client'
-import { getStoredUser, isAdmin as isAdminFn, roleLabel } from '../api/auth'
+import { getStoredUser, getToken, isAdmin as isAdminFn, canManageMaster, roleLabel } from '../api/auth'
+import { useCachedData } from '../lib/useCachedData'
 import { notify } from '../lib/toast'
 import { TableSkeleton } from '../components/Skeleton'
 import Select from '../components/Select'
+import Modal from '../components/Modal'
 
 const empty = { name: '', nip: '', email: '', password: '', role: 'staff', bidang_id: '', default_sub_bidang_id: '', default_loket_id: '' }
 
@@ -25,43 +27,48 @@ const ROLE_BADGE = {
 export default function UsersPage() {
   const me = getStoredUser()
   const isAdmin = isAdminFn(me)
-  const [items, setItems] = useState([])
-  const [loading, setLoading] = useState(false)
+  const canManage = canManageMaster(me)
+  const [search, setSearch] = useState('')
+
+  const { data, loading, refreshing, refetch } = useCachedData(`users:list:${search}`, () =>
+    canManage
+      ? api.get('/users', { params: { search, per_page: 100 } }).then((r) => r.data?.data || [])
+      : Promise.resolve([]))
+  const items = data || []
+
+  const { data: master } = useCachedData('users:master', async () => {
+    if (!canManage) return { subBidangs: [], lokets: [], bidangs: [] }
+    const [a, b, c] = await Promise.all([
+      api.get('/sub-bidangs', { params: { active_only: 1 } }).then((r) => r.data),
+      api.get('/lokets', { params: { active_only: 1 } }).then((r) => r.data),
+      api.get('/bidangs', { params: { active_only: 1 } }).then((r) => r.data),
+    ])
+    return { subBidangs: a, lokets: b, bidangs: c }
+  })
+  const subBidangs = master?.subBidangs || []
+  const lokets = master?.lokets || []
+  const bidangs = master?.bidangs || []
+
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(empty)
   const [error, setError] = useState('')
-  const [search, setSearch] = useState('')
   const [importing, setImporting] = useState(false)
   const [importResult, setImportResult] = useState(null)
-  const [subBidangs, setSubBidangs] = useState([])
-  const [lokets, setLokets] = useState([])
-  const [bidangs, setBidangs] = useState([])
   const fileRef = useRef(null)
 
-  async function load() {
-    setLoading(true)
-    try {
-      const { data } = await api.get('/users', { params: { search, per_page: 100 } })
-      setItems(data.data || [])
-    } finally { setLoading(false) }
+  const load = refetch
+
+  if (!canManage) {
+    return <div className="card p-6 text-sm text-slate-500">Anda tidak memiliki akses mengelola pegawai.</div>
   }
 
-  async function loadMaster() {
-    const [a, b, c] = await Promise.all([
-      api.get('/sub-bidangs', { params: { active_only: 1 } }),
-      api.get('/lokets', { params: { active_only: 1 } }),
-      api.get('/bidangs', { params: { active_only: 1 } }),
-    ])
-    setSubBidangs(a.data); setLokets(b.data); setBidangs(c.data)
+  // Koordinator: unit dikunci ke unit mereka & peran selalu staff (ditegakkan backend juga).
+  const lockedBidang = isAdmin ? '' : (me?.bidang_id || '')
+  function startNew() {
+    setEditing('new')
+    setForm(isAdmin ? empty : { ...empty, role: 'staff', bidang_id: me?.bidang_id || '', default_sub_bidang_id: me?.default_sub_bidang_id || '' })
+    setError('')
   }
-
-  useEffect(() => { if (isAdmin) { load(); loadMaster() } }, [search])
-
-  if (!isAdmin) {
-    return <div className="card p-6 text-sm text-slate-500">Hanya admin yang dapat mengelola pengguna.</div>
-  }
-
-  function startNew() { setEditing('new'); setForm(empty); setError('') }
   function startEdit(u) {
     setEditing(u.id)
     setForm({
@@ -108,8 +115,17 @@ export default function UsersPage() {
     catch (err) { notify(err?.response?.data?.message || 'Gagal hapus.', 'error') }
   }
 
-  function downloadExample() {
-    window.open(`${apiBase}/users/example-csv`, '_blank')
+  async function downloadTemplate() {
+    try {
+      const r = await fetch(`${apiBase}/users/import/template`, { headers: { Authorization: `Bearer ${getToken()}` } })
+      if (!r.ok) throw new Error()
+      const b = await r.blob()
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(b)
+      a.download = 'template-impor-pegawai.xlsx'
+      a.click()
+      URL.revokeObjectURL(a.href)
+    } catch { notify('Gagal mengunduh template.', 'error') }
   }
 
   async function uploadCsv(file) {
@@ -133,22 +149,27 @@ export default function UsersPage() {
     <div className="space-y-4">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
         <div>
-          <h1 className="page-title">Manajemen Pegawai</h1>
-          <p className="page-sub mt-0.5">Kelola akun & peran pegawai DPMPTSP.</p>
+          <div className="flex items-center gap-2">
+            <h1 className="page-title">Manajemen Pegawai</h1>
+            {refreshing && <span className="text-xs text-slate-400 animate-pulse">memperbarui…</span>}
+          </div>
+          <p className="page-sub mt-0.5">{isAdmin ? 'Kelola akun & peran pegawai.' : 'Tambah/atur pegawai pada unit Anda. Jika NIP sudah terdaftar, unit pegawai akan diperbarui.'}</p>
         </div>
         <div className="flex gap-2 flex-wrap">
-          <button className="btn-ghost" onClick={downloadExample}>📥 Contoh CSV</button>
-          <label className="btn-ghost cursor-pointer">
-            {importing ? 'Mengimport…' : '📤 Import CSV'}
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".csv,text/csv"
-              className="hidden"
-              onChange={(e) => e.target.files[0] && uploadCsv(e.target.files[0])}
-              disabled={importing}
-            />
-          </label>
+          {isAdmin && <button className="btn-ghost" onClick={downloadTemplate}>📥 Template Excel</button>}
+          {isAdmin && (
+            <label className="btn-ghost cursor-pointer">
+              {importing ? 'Mengimport…' : '📤 Import (Excel/CSV)'}
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".xlsx,.xls,.csv,text/csv"
+                className="hidden"
+                onChange={(e) => e.target.files[0] && uploadCsv(e.target.files[0])}
+                disabled={importing}
+              />
+            </label>
+          )}
           <button className="btn-primary" onClick={startNew}>+ Pegawai</button>
         </div>
       </div>
@@ -180,8 +201,9 @@ export default function UsersPage() {
         </div>
       </div>
 
-      {editing && (
-        <form className="card p-4 space-y-3" onSubmit={save}>
+      <Modal open={!!editing} onClose={cancel} size="lg"
+        title={editing === 'new' ? 'Tambah Pegawai' : 'Edit Pegawai'}>
+        <form className="space-y-3" onSubmit={save}>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
               <label className="label">NIP / NIK</label>
@@ -199,24 +221,34 @@ export default function UsersPage() {
               <label className="label">Password {editing !== 'new' && <span className="text-slate-400">(kosongkan untuk tidak ubah)</span>}</label>
               <input className="input" type="password" required={editing === 'new'} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
             </div>
-            <div>
-              <label className="label">Role</label>
-              <Select value={form.role} searchable={false}
-                options={ROLE_OPTIONS.map(([v, l]) => ({ value: v, label: l }))}
-                onChange={(v) => setForm({ ...form, role: v })} />
-              {form.role !== 'admin' && <p className="text-xs text-slate-400 mt-1">Bidang wajib diisi untuk non-admin.</p>}
-              {form.role === 'koordinator_subbidang' && <p className="text-xs text-slate-400 mt-1">Wajib pilih Default Sub Bidang di bawah.</p>}
-            </div>
-            <div>
-              <label className="label">Bidang{form.role !== 'admin' && <span className="text-red-500"> *</span>}</label>
-              <Select value={form.bidang_id || ''} placeholder="— Tidak ada —" clearable
-                options={bidangs.map(b => ({ value: b.id, label: b.name }))}
-                onChange={(v) => setForm({ ...form, bidang_id: v })} />
-            </div>
+            {isAdmin && (
+              <div>
+                <label className="label">Role</label>
+                <Select value={form.role} searchable={false}
+                  options={ROLE_OPTIONS.map(([v, l]) => ({ value: v, label: l }))}
+                  onChange={(v) => setForm({ ...form, role: v })} />
+                {form.role !== 'admin' && <p className="text-xs text-slate-400 mt-1">Bidang wajib diisi untuk non-admin.</p>}
+                {form.role === 'koordinator_subbidang' && <p className="text-xs text-slate-400 mt-1">Wajib pilih Default Sub Bidang di bawah.</p>}
+              </div>
+            )}
+            {isAdmin ? (
+              <div>
+                <label className="label">Bidang{form.role !== 'admin' && <span className="text-red-500"> *</span>}</label>
+                <Select value={form.bidang_id || ''} placeholder="— Tidak ada —" clearable
+                  options={bidangs.map(b => ({ value: b.id, label: b.name }))}
+                  onChange={(v) => setForm({ ...form, bidang_id: v, default_sub_bidang_id: '', default_loket_id: '' })} />
+              </div>
+            ) : (
+              <div>
+                <label className="label">Unit</label>
+                <input className="input bg-slate-50" disabled value={bidangs.find(b => b.id === +lockedBidang)?.name || '—'} />
+              </div>
+            )}
             <div>
               <label className="label">Default Sub Bidang</label>
               <Select value={form.default_sub_bidang_id || ''} placeholder="— Tidak ada —" clearable
-                options={subBidangs.map(l => ({ value: l.id, label: l.name }))}
+                disabled={!isAdmin && me?.role === 'koordinator_subbidang'}
+                options={subBidangs.filter(s => s.bidang_id === +(isAdmin ? form.bidang_id : lockedBidang)).map(l => ({ value: l.id, label: l.name }))}
                 onChange={(v) => setForm({ ...form, default_sub_bidang_id: v, default_loket_id: '' })} />
             </div>
             <div>
@@ -227,12 +259,12 @@ export default function UsersPage() {
             </div>
           </div>
           {error && <div className="text-xs text-red-600">{error}</div>}
-          <div className="flex gap-2">
-            <button className="btn-primary" type="submit">Simpan</button>
+          <div className="flex justify-end gap-2 pt-1">
             <button className="btn-ghost" type="button" onClick={cancel}>Batal</button>
+            <button className="btn-primary" type="submit">Simpan</button>
           </div>
         </form>
-      )}
+      </Modal>
 
       <div className="card overflow-x-auto">
         <table className="w-full text-sm min-w-[880px]">
@@ -264,7 +296,7 @@ export default function UsersPage() {
                 </td>
                 <td className="px-4 py-3 align-middle text-right whitespace-nowrap">
                   <button className="font-medium text-brand-600 hover:text-brand-700" onClick={() => startEdit(u)}>Edit</button>
-                  {u.id !== me.id && <button className="ml-3 font-medium text-red-600 hover:text-red-700" onClick={() => remove(u.id)}>Hapus</button>}
+                  {isAdmin && u.id !== me.id && <button className="ml-3 font-medium text-red-600 hover:text-red-700" onClick={() => remove(u.id)}>Hapus</button>}
                 </td>
               </tr>
             ))}

@@ -81,7 +81,7 @@ export default function ReportPrintPage() {
             <span className="text-amber-400 text-3xl font-bold">S</span>
           </div>
           <div className="flex-1 text-center">
-            <h1 className="font-bold text-lg tracking-wide">{(r.title || 'LAPORAN HARIAN DPMPTSP').toUpperCase()}</h1>
+            <h1 className="font-bold text-lg tracking-wide">{(r.title || 'LAPORAN AKTIVITAS KINERJA').toUpperCase()}</h1>
             {r.category && <h2 className="font-bold text-base">KATEGORI: {r.category.name.toUpperCase()}</h2>}
             <div className="text-xs mt-1">{formatTanggal(r.report_date)}{jam}</div>
           </div>

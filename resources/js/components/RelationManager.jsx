@@ -3,6 +3,7 @@ import { api } from '../api/client'
 import { notify } from '../lib/toast'
 import { TableSkeleton } from './Skeleton'
 import Select from './Select'
+import Modal from './Modal'
 
 function pillAktif(active) {
   return active
@@ -24,11 +25,16 @@ export default function RelationManager({
   description,
   endpoint,
   scope = {},
+  loadParams,
   columns = [],
   fields = [],
   clientFilter,
+  sortRows,
+  reorderable = false,
+  onReorder,
   canManage = false,
   rowActions,
+  rowLock,
   createLabel,
   onChanged,
 }) {
@@ -38,7 +44,7 @@ export default function RelationManager({
   const [form, setForm] = useState({})
   const [error, setError] = useState('')
 
-  const scopeKey = JSON.stringify(scope)
+  const scopeKey = JSON.stringify(loadParams ?? scope)
 
   function emptyForm() {
     const f = {}
@@ -49,14 +55,18 @@ export default function RelationManager({
   async function load() {
     setLoading(true)
     try {
-      const { data } = await api.get(endpoint, { params: { ...scope, active_only: 0 } })
-      setItems(clientFilter ? data.filter(clientFilter) : data)
+      const { data } = await api.get(endpoint, { params: { ...(loadParams ?? scope), active_only: 0 } })
+      let rows = clientFilter ? data.filter(clientFilter) : data
+      if (sortRows) rows = [...rows].sort(sortRows)
+      setItems(rows)
     } finally { setLoading(false) }
   }
   useEffect(() => { load() }, [endpoint, scopeKey])
 
   function startNew() { setEditing('new'); setForm(emptyForm()); setError('') }
   function startEdit(row) {
+    const locked = rowLock?.(row)
+    if (locked) { notify(locked, 'info'); return }
     const f = {}
     fields.forEach((fl) => {
       const v = row[fl.name]
@@ -90,6 +100,36 @@ export default function RelationManager({
     catch (err) { notify(err?.response?.data?.message || 'Gagal hapus.', 'error') }
   }
 
+  async function move(row, dir) {
+    // Mode urutan per-unit: geser SEMUA baris (termasuk warisan) & simpan via onReorder.
+    if (onReorder) {
+      const idx = items.findIndex((r) => r.id === row.id)
+      const j = idx + dir
+      if (idx < 0 || j < 0 || j >= items.length) return
+      const arr = [...items]
+      ;[arr[idx], arr[j]] = [arr[j], arr[idx]]
+      setItems(arr)
+      try { await onReorder(arr.map((r) => r.id)); onChanged?.() }
+      catch (err) { notify(err?.response?.data?.message || 'Gagal mengubah urutan.', 'error'); load() }
+      return
+    }
+    // Mode sort_order item: hanya antar baris yang bisa diedit (cakupan sendiri).
+    const movable = items.filter((r) => !(rowLock?.(r)))
+    const idx = movable.findIndex((r) => r.id === row.id)
+    const j = idx + dir
+    if (idx < 0 || j < 0 || j >= movable.length) return
+    const arr = [...movable]
+    ;[arr[idx], arr[j]] = [arr[j], arr[idx]]
+    try {
+      await Promise.all(
+        arr.map((r, i) => (r.sort_order === i ? null : api.patch(`${endpoint}/${r.id}`, { sort_order: i }))).filter(Boolean),
+      )
+      await load(); onChanged?.()
+    } catch (err) {
+      notify(err?.response?.data?.message || 'Gagal mengubah urutan.', 'error')
+    }
+  }
+
   const colCount = columns.length + (canManage || rowActions ? 1 : 0)
 
   return (
@@ -99,13 +139,14 @@ export default function RelationManager({
           <div className="font-semibold text-slate-800">{title}</div>
           {description && <div className="text-xs text-slate-500 mt-0.5">{description}</div>}
         </div>
-        {canManage && editing === null && (
+        {canManage && (
           <button className="btn-primary btn-sm" onClick={startNew}>+ {createLabel || title}</button>
         )}
       </div>
 
-      {canManage && editing !== null && (
-        <form onSubmit={save} className="p-4 bg-slate-50/60 border-b border-slate-100 space-y-3 animate-fade-in-up">
+      <Modal open={canManage && editing !== null} onClose={cancel} size="lg"
+        title={`${editing === 'new' ? 'Tambah' : 'Edit'} ${createLabel || title}`}>
+        <form onSubmit={save} className="space-y-3">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {fields.map((fl) => {
               const full = fl.colSpan === 2 || fl.type === 'textarea'
@@ -116,15 +157,20 @@ export default function RelationManager({
                   </label>
                 )
               }
+              // Field 'parent' = pilih induk dari item yang sudah dimuat (hanya yang belum punya induk, kecuali dirinya sendiri).
+              const isParent = fl.type === 'parent'
+              const parentOptions = isParent
+                ? items.filter((i) => i.id !== editing && !i.parent_id && !(rowLock?.(i))).map((i) => ({ value: i.id, label: i.name }))
+                : (fl.options || [])
               return (
                 <div key={fl.name} className={full ? 'md:col-span-2' : ''}>
                   <label className="label">{fl.label}</label>
-                  {fl.type === 'select' ? (
+                  {(fl.type === 'select' || isParent) ? (
                     <Select
                       value={form[fl.name] ?? ''}
                       onChange={(v) => setField(fl.name, v)}
-                      options={fl.options || []}
-                      placeholder={fl.placeholder || '— Pilih —'}
+                      options={parentOptions}
+                      placeholder={fl.placeholder || (isParent ? '— Tanpa induk —' : '— Pilih —')}
                       clearable={!fl.required}
                     />
                   ) : fl.type === 'textarea' ? (
@@ -137,12 +183,12 @@ export default function RelationManager({
             })}
           </div>
           {error && <div className="text-xs text-red-600">{error}</div>}
-          <div className="flex gap-2">
-            <button className="btn-primary btn-sm" type="submit">Simpan</button>
-            <button className="btn-ghost btn-sm" type="button" onClick={cancel}>Batal</button>
+          <div className="flex justify-end gap-2 pt-1">
+            <button className="btn-ghost" type="button" onClick={cancel}>Batal</button>
+            <button className="btn-primary" type="submit">Simpan</button>
           </div>
         </form>
-      )}
+      </Modal>
 
       <div className="overflow-x-auto">
         <table className="data-table">
@@ -165,10 +211,29 @@ export default function RelationManager({
                 {(canManage || rowActions) && (
                   <td className="text-right whitespace-nowrap">
                     {rowActions?.(row)}
-                    {canManage && <>
-                      <button className="ml-3 font-medium text-brand-600 hover:text-brand-700" onClick={() => startEdit(row)}>Edit</button>
-                      <button className="ml-3 font-medium text-red-600 hover:text-red-700" onClick={() => remove(row)}>Hapus</button>
-                    </>}
+                    {canManage && (() => {
+                      const locked = rowLock?.(row)
+                      const showMove = onReorder || (reorderable && !locked)
+                      return (
+                        <>
+                          {showMove && <>
+                            <button title="Naik" className="text-slate-400 hover:text-slate-700 px-1" onClick={() => move(row, -1)}>↑</button>
+                            <button title="Turun" className="text-slate-400 hover:text-slate-700 px-1" onClick={() => move(row, 1)}>↓</button>
+                          </>}
+                          {locked ? (
+                            <>
+                              <span title={locked} className="ml-3 align-middle text-slate-300">🔒</span>
+                              <button className="ml-2 font-medium text-slate-400 hover:text-slate-500" onClick={() => notify(locked, 'info')}>Edit</button>
+                            </>
+                          ) : (
+                            <>
+                              <button className="ml-3 font-medium text-brand-600 hover:text-brand-700" onClick={() => startEdit(row)}>Edit</button>
+                              <button className="ml-3 font-medium text-red-600 hover:text-red-700" onClick={() => remove(row)}>Hapus</button>
+                            </>
+                          )}
+                        </>
+                      )
+                    })()}
                   </td>
                 )}
               </tr>

@@ -11,6 +11,29 @@ const MANAGE_ROLES = ['admin', 'koordinator_bidang', 'koordinator_subbidang']
 export function isAdmin(user) { return user?.role === 'admin' }
 export function canManageMaster(user) { return MANAGE_ROLES.includes(user?.role) }
 
+/**
+ * Tentukan apakah `row` (punya bidang_id/sub_bidang_id) boleh diedit user.
+ * Mengembalikan null bila boleh, atau pesan alasan bila terkunci (data warisan).
+ * Mencerminkan otorisasi backend (assertCanManageRecord).
+ */
+export function scopeLock(user, row) {
+  if (isAdmin(user)) return null
+  const isGlobal = !row?.bidang_id && !row?.sub_bidang_id
+  if (user?.role === 'koordinator_bidang') {
+    if (row?.bidang_id === user?.bidang_id) return null
+    return isGlobal
+      ? 'Kategori/layanan global — hubungi koordinator aplikasi (admin) untuk mengubah.'
+      : 'Di luar bidang Anda — hubungi koordinator aplikasi (admin).'
+  }
+  if (user?.role === 'koordinator_subbidang') {
+    if (row?.sub_bidang_id === user?.default_sub_bidang_id) return null
+    return isGlobal
+      ? 'Data global — hubungi koordinator aplikasi (admin) untuk mengubah.'
+      : 'Data tingkat bidang — hubungi koordinator bidang untuk mengubah.'
+  }
+  return 'Anda tidak memiliki akses mengubah data ini.'
+}
+
 export function roleLabel(role) {
   return {
     admin: 'Administrator',
@@ -36,6 +59,12 @@ export async function logout() {
 
 export async function fetchMe() {
   const { data } = await api.get('/me')
+  localStorage.setItem('user', JSON.stringify(data))
+  return data
+}
+
+export async function updateProfile(payload) {
+  const { data } = await api.patch('/profile', payload)
   localStorage.setItem('user', JSON.stringify(data))
   return data
 }

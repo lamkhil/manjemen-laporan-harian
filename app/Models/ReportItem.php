@@ -14,6 +14,11 @@ class ReportItem extends Model
         'sub_bidang_id',
         'loket_id',
         'jenis_layanan_id',
+        'jumlah',
+        'berkas_masuk',
+        'perlu_perbaikan',
+        'proses',
+        'selesai',
         'time',
         'location',
         'notes',
@@ -29,6 +34,17 @@ class ReportItem extends Model
         'complaint',
         'solution',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'jumlah' => 'integer',
+            'berkas_masuk' => 'integer',
+            'perlu_perbaikan' => 'integer',
+            'proses' => 'integer',
+            'selesai' => 'integer',
+        ];
+    }
 
     public function report(): BelongsTo
     {

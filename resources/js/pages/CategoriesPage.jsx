@@ -1,26 +1,33 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { api } from '../api/client'
 import { getStoredUser } from '../api/auth'
+import { useCachedData } from '../lib/useCachedData'
+import { clearCache } from '../lib/cache'
 import { notify } from '../lib/toast'
 import { TableSkeleton } from '../components/Skeleton'
+import Modal from '../components/Modal'
+import Select from '../components/Select'
 
-const empty = { name: '', color: '#3b82f6', is_violation: false, is_service: false, is_active: true, sort_order: 0, description: '' }
+const empty = { name: '', color: '#3b82f6', bidang_id: '', sub_bidang_id: '', is_violation: false, is_service: false, is_perizinan: false, is_count_only: false, is_active: true, sort_order: 0, description: '' }
 
 export default function CategoriesPage() {
   const user = getStoredUser()
   const isAdmin = user?.role === 'admin'
-  const [items, setItems] = useState([])
-  const [loading, setLoading] = useState(false)
+  const { data, loading, refreshing, refetch } = useCachedData('categories:list', () =>
+    api.get('/categories').then((r) => r.data))
+  const items = data || []
+  const { data: bidangs = [] } = useCachedData('categories:bidangs', () =>
+    api.get('/bidangs', { params: { active_only: 1 } }).then((r) => r.data))
+  const { data: subBidangs = [] } = useCachedData('categories:subbidangs', () =>
+    api.get('/sub-bidangs', { params: { active_only: 1 } }).then((r) => r.data))
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(empty)
   const [error, setError] = useState('')
 
-  async function load() {
-    setLoading(true)
-    try { const { data } = await api.get('/categories'); setItems(data) }
-    finally { setLoading(false) }
+  function load() {
+    clearCache('aktivitas:refs') // select kategori di halaman aktivitas ikut diperbarui
+    return refetch()
   }
-  useEffect(() => { load() }, [])
 
   function startNew() { setEditing('new'); setForm(empty); setError('') }
   function startEdit(cat) { setEditing(cat.id); setForm({ ...empty, ...cat }); setError('') }
@@ -50,14 +57,18 @@ export default function CategoriesPage() {
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="page-title">Kategori Laporan</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="page-title">Kategori Laporan</h1>
+            {refreshing && <span className="text-xs text-slate-400 animate-pulse">memperbarui…</span>}
+          </div>
           <p className="page-sub mt-0.5">Klasifikasi umum aktivitas (Pelayanan, Konsultasi, dll).</p>
         </div>
         {isAdmin && <button className="btn-primary" onClick={startNew}>+ Kategori</button>}
       </div>
 
-      {editing && (
-        <form className="card p-4 space-y-3" onSubmit={save}>
+      <Modal open={!!editing} onClose={cancel} size="lg"
+        title={editing === 'new' ? 'Tambah Kategori' : 'Edit Kategori'}>
+        <form className="space-y-3" onSubmit={save}>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
               <label className="label">Nama</label>
@@ -66,6 +77,18 @@ export default function CategoriesPage() {
             <div>
               <label className="label">Warna</label>
               <input className="input" type="color" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} />
+            </div>
+            <div>
+              <label className="label">Unit / Bidang <span className="text-slate-400 font-normal">(kosong = global)</span></label>
+              <Select value={form.bidang_id || ''} placeholder="— Global (semua unit) —" clearable
+                options={bidangs.map(b => ({ value: b.id, label: b.name }))}
+                onChange={(v) => setForm({ ...form, bidang_id: v, sub_bidang_id: '' })} />
+            </div>
+            <div>
+              <label className="label">Sub Bidang <span className="text-slate-400 font-normal">(opsional)</span></label>
+              <Select value={form.sub_bidang_id || ''} placeholder="— Tidak ada —" clearable disabled={!form.bidang_id}
+                options={subBidangs.filter(s => !form.bidang_id || s.bidang_id === +form.bidang_id).map(s => ({ value: s.id, label: s.name }))}
+                onChange={(v) => setForm({ ...form, sub_bidang_id: v })} />
             </div>
             <div className="md:col-span-2">
               <label className="label">Deskripsi</label>
@@ -78,29 +101,36 @@ export default function CategoriesPage() {
               <input type="checkbox" checked={!!form.is_service} onChange={(e) => setForm({ ...form, is_service: e.target.checked })} /> Kategori pelayanan (form lengkap)
             </label>
             <label className="inline-flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={!!form.is_perizinan} onChange={(e) => setForm({ ...form, is_perizinan: e.target.checked })} /> Kategori perizinan (input 4 tahap proses)
+            </label>
+            <label className="inline-flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={!!form.is_count_only} onChange={(e) => setForm({ ...form, is_count_only: e.target.checked })} /> Kategori rekap jumlah (cukup pilih layanan + jumlah)
+            </label>
+            <label className="inline-flex items-center gap-2 text-sm">
               <input type="checkbox" checked={!!form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} /> Aktif
             </label>
           </div>
           {error && <div className="text-xs text-red-600">{error}</div>}
-          <div className="flex gap-2">
-            <button className="btn-primary" type="submit">Simpan</button>
+          <div className="flex justify-end gap-2 pt-1">
             <button className="btn-ghost" type="button" onClick={cancel}>Batal</button>
+            <button className="btn-primary" type="submit">Simpan</button>
           </div>
         </form>
-      )}
+      </Modal>
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
         <table className="data-table min-w-[720px]">
           <thead>
-            <tr><th>Nama</th><th className="text-center">Warna</th><th className="text-center">Input Pelanggaran</th><th className="text-center">Pelayanan</th><th className="text-center">Aktif</th><th></th></tr>
+            <tr><th>Nama</th><th>Cakupan</th><th className="text-center">Warna</th><th className="text-center">Input Pelanggaran</th><th className="text-center">Pelayanan</th><th className="text-center">Aktif</th><th></th></tr>
           </thead>
           <tbody>
-            {loading && <TableSkeleton rows={4} cols={6} />}
-            {!loading && items.length === 0 && <tr><td className="text-slate-500 text-center py-8" colSpan={6}>Tidak ada data.</td></tr>}
+            {loading && <TableSkeleton rows={4} cols={7} />}
+            {!loading && items.length === 0 && <tr><td className="text-slate-500 text-center py-8" colSpan={7}>Tidak ada data.</td></tr>}
             {items.map((c) => (
               <tr key={c.id}>
                 <td className="font-medium text-slate-800">{c.name}</td>
+                <td className="text-xs text-slate-500">{c.sub_bidang?.name || c.bidang?.name || <span className="pill bg-slate-100 text-slate-500">Global</span>}</td>
                 <td className="text-center"><span className="inline-block w-5 h-5 rounded ring-1 ring-slate-200" style={{ background: c.color }} /></td>
                 <td className="text-center">{c.is_violation ? <span className="pill bg-red-100 text-red-700">YA</span> : <span className="text-slate-300">—</span>}</td>
                 <td className="text-center">{c.is_service ? <span className="pill bg-sky-100 text-sky-700">YA</span> : <span className="text-slate-300">—</span>}</td>

@@ -50,17 +50,17 @@ class ReportPdfController extends Controller
         ]);
 
         $items = $report->items;
-        $totalItems = $items->count();
+        $totalItems = (int) $items->sum('jumlah');
         $violations = (int) ($report->violations_count ?? 0);
         $locations = $items->pluck('location')->filter()->unique()->count();
         $isService = (bool) ($report->category?->is_service);
 
         $bySlug = $items->groupBy(fn ($i) => $i->category?->slug);
-        $pkl = $bySlug->get('penertiban-pedagang-liar', collect())->count();
-        $baliho = $bySlug->get('baliho-banner-liar', collect())->count();
+        $pkl = (int) $bySlug->get('penertiban-pedagang-liar', collect())->sum('jumlah');
+        $baliho = (int) $bySlug->get('baliho-banner-liar', collect())->sum('jumlah');
 
         $byCategory = $items->groupBy(fn ($i) => $i->category?->name ?? '-')
-            ->map(fn ($g) => $g->count())
+            ->map(fn ($g) => $g->sum('jumlah'))
             ->sortDesc();
 
         $top = $byCategory->keys()->first() ?? '-';
@@ -96,14 +96,14 @@ class ReportPdfController extends Controller
             $jam = ' Pukul ' . substr((string) $report->time_start, 0, 5) . ' - ' . substr((string) $report->time_end, 0, 5);
         }
 
-        $male = $items->where('gender', 'L')->count();
-        $female = $items->where('gender', 'P')->count();
+        $male = (int) $items->where('gender', 'L')->sum('jumlah');
+        $female = (int) $items->where('gender', 'P')->sum('jumlah');
         $companies = $items->pluck('company')->filter()->unique()->count();
         $byPurpose = $items->groupBy(fn ($i) => $i->purpose ?: '-')
-            ->map(fn ($g) => $g->count())
+            ->map(fn ($g) => $g->sum('jumlah'))
             ->sortDesc();
         $byLoket = $items->groupBy(fn ($i) => $i->loket?->name ?: '-')
-            ->map(fn ($g) => $g->count())
+            ->map(fn ($g) => $g->sum('jumlah'))
             ->sortDesc();
         $maxPurpose = $byPurpose->values()->max() ?: 1;
         $purposeBars = $byPurpose->take(8)->map(fn ($count, $name) => [
@@ -146,6 +146,26 @@ class ReportPdfController extends Controller
         abort_unless($report->user_id === $user?->id, 403);
     }
 
+    /**
+     * Rekap funnel proses verifikasi teknis (perizinan) per jenis layanan,
+     * di-roll-up ke induk. Mengembalikan koleksi array siap-render.
+     */
+    protected function funnelByLayanan($items)
+    {
+        return $items
+            ->filter(fn ($i) => $i->category?->is_perizinan)
+            ->groupBy(fn ($i) => $i->jenisLayanan?->parent?->name ?: $i->jenisLayanan?->name ?: '— Tanpa Layanan —')
+            ->map(fn ($g, $name) => [
+                'name' => $name,
+                'berkas_masuk' => (int) $g->sum('berkas_masuk'),
+                'perlu_perbaikan' => (int) $g->sum('perlu_perbaikan'),
+                'proses' => (int) $g->sum('proses'),
+                'selesai' => (int) $g->sum('selesai'),
+            ])
+            ->sortByDesc('berkas_masuk')
+            ->values();
+    }
+
     public function rekapPreview(Request $request): Response
     {
         $data = $this->rekapPayload($request);
@@ -168,7 +188,7 @@ class ReportPdfController extends Controller
 
     protected function rekapPayload(Request $request): array
     {
-        abort_unless($request->user()?->isAdmin(), 403, 'Hanya admin.');
+        $user = $request->user();
 
         $from = $request->date('from') ?: Carbon::today();
         $to = $request->date('to') ?: $from;
@@ -181,9 +201,12 @@ class ReportPdfController extends Controller
                 'items.category',
                 'items.loket:id,name',
                 'items.subBidang:id,name',
-                'items.jenisLayanan:id,name',
+                'items.jenisLayanan:id,name,parent_id',
+                'items.jenisLayanan.parent:id,name',
                 'items.photos',
             ])
+            // Non-admin: hanya laporan miliknya sendiri.
+            ->when(! $user?->isAdmin(), fn ($q) => $q->where('user_id', $user->id))
             ->whereBetween('report_date', [$from->toDateString(), $to->toDateString()])
             ->orderBy('report_date')
             ->orderBy('bidang_id')
@@ -193,9 +216,10 @@ class ReportPdfController extends Controller
         $byBidang = $reports->groupBy(fn ($r) => $r->bidang?->name ?? '— Tanpa Bidang —');
 
         $totalReports = $reports->count();
-        $totalItems = $reports->sum(fn ($r) => $r->items->count());
+        $totalItems = (int) $reports->sum(fn ($r) => $r->items->reject(fn ($i) => $i->category?->is_perizinan)->sum('jumlah'));
         $totalViolations = $reports->sum('violations_count');
         $serviceReports = $reports->filter(fn ($r) => $r->category?->is_service)->count();
+        $byPerizinan = $this->funnelByLayanan($reports->flatMap->items);
 
         $hari = [
             'Sunday' => 'Minggu', 'Monday' => 'Senin', 'Tuesday' => 'Selasa',
@@ -213,6 +237,7 @@ class ReportPdfController extends Controller
             'period_label' => $from->equalTo($to) ? $fmt($from) : ($fmt($from) . ' s.d. ' . $fmt($to)),
             'reports' => $reports,
             'by_bidang' => $byBidang,
+            'by_perizinan' => $byPerizinan,
             'totals' => [
                 'reports' => $totalReports,
                 'items' => $totalItems,
@@ -257,7 +282,8 @@ class ReportPdfController extends Controller
                 'items.category',
                 'items.loket:id,name',
                 'items.subBidang:id,name',
-                'items.jenisLayanan:id,name',
+                'items.jenisLayanan:id,name,parent_id',
+                'items.jenisLayanan.parent:id,name',
                 'items.photos',
             ])
             ->where('bidang_id', $bidang->id)
@@ -267,13 +293,17 @@ class ReportPdfController extends Controller
             ->get();
 
         $allItems = $reports->flatMap->items;
+        // Pisahkan entri perizinan (funnel) dari statistik pemohon.
+        $pemohonItems = $allItems->reject(fn ($i) => $i->category?->is_perizinan);
 
-        $byLoket = $allItems->groupBy(fn ($i) => $i->loket?->name ?: '-')->map->count()->sortDesc();
-        $byJenis = $allItems->groupBy(fn ($i) => $i->jenisLayanan?->name ?: ($i->purpose ?: '-'))->map->count()->sortDesc();
+        $byLoket = $pemohonItems->groupBy(fn ($i) => $i->loket?->name ?: '-')->map(fn ($g) => $g->sum('jumlah'))->sortDesc();
+        // Roll-up ke induk jenis layanan bila ada (mis. KTP/KEPENDUDUKAN → DISPENDUKCAPIL).
+        $byJenis = $pemohonItems->groupBy(fn ($i) => $i->jenisLayanan?->parent?->name ?: $i->jenisLayanan?->name ?: ($i->purpose ?: '-'))->map(fn ($g) => $g->sum('jumlah'))->sortDesc();
         $byCategory = $reports->groupBy(fn ($r) => $r->category?->name ?: '-');
 
-        $totalItems = $allItems->count();
+        $totalItems = (int) $pemohonItems->sum('jumlah');
         $totalViolations = $reports->sum('violations_count');
+        $byPerizinan = $this->funnelByLayanan($allItems);
 
         $hari = [
             'Sunday' => 'Minggu', 'Monday' => 'Senin', 'Tuesday' => 'Selasa',
@@ -295,6 +325,7 @@ class ReportPdfController extends Controller
             'by_loket' => $byLoket,
             'by_jenis' => $byJenis,
             'by_category' => $byCategory,
+            'by_perizinan' => $byPerizinan,
             'totals' => [
                 'items' => $totalItems,
                 'violations' => $totalViolations,
@@ -339,17 +370,20 @@ class ReportPdfController extends Controller
             ->with([
                 'report:id,report_date,user_id,violations_count',
                 'report.user:id,name',
-                'category:id,name,is_service',
+                'category:id,name,is_service,is_perizinan',
                 'loket:id,name',
-                'jenisLayanan:id,name',
+                'jenisLayanan:id,name,parent_id',
+                'jenisLayanan.parent:id,name',
                 'photos',
             ])
             ->get()
             ->sortBy(fn ($i) => $i->report?->report_date)
             ->values();
 
-        $byLoket = $items->groupBy(fn ($i) => $i->loket?->name ?: '-')->map->count()->sortDesc();
-        $byJenis = $items->groupBy(fn ($i) => $i->jenisLayanan?->name ?: ($i->purpose ?: '-'))->map->count()->sortDesc();
+        $pemohonItems = $items->reject(fn ($i) => $i->category?->is_perizinan);
+        $byLoket = $pemohonItems->groupBy(fn ($i) => $i->loket?->name ?: '-')->map(fn ($g) => $g->sum('jumlah'))->sortDesc();
+        $byJenis = $pemohonItems->groupBy(fn ($i) => $i->jenisLayanan?->parent?->name ?: $i->jenisLayanan?->name ?: ($i->purpose ?: '-'))->map(fn ($g) => $g->sum('jumlah'))->sortDesc();
+        $byPerizinan = $this->funnelByLayanan($items);
         $totalViolations = $items->pluck('report')->filter()->unique('id')->sum('violations_count');
 
         $hari = [
@@ -370,8 +404,9 @@ class ReportPdfController extends Controller
             'items' => $items,
             'by_loket' => $byLoket,
             'by_jenis' => $byJenis,
+            'by_perizinan' => $byPerizinan,
             'totals' => [
-                'items' => $items->count(),
+                'items' => (int) $pemohonItems->sum('jumlah'),
                 'violations' => $totalViolations,
             ],
         ];
