@@ -15,6 +15,7 @@ const AktivitasPage = lazy(() => import('./pages/AktivitasPage'))
 const AktivitasEditPage = lazy(() => import('./pages/AktivitasEditPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 const DocsPage = lazy(() => import('./pages/DocsPage'))
+const ReleaseNotesPage = lazy(() => import('./pages/ReleaseNotesPage'))
 const ReportPrintPage = lazy(() => import('./pages/ReportPrintPage'))
 
 function PageLoader() {
@@ -51,6 +52,8 @@ export default function App() {
       <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/docs" element={<DocsPage />} />
+      {/* Halaman publik, sengaja tidak ditautkan di menu navigasi. */}
+      <Route path="/release-notes" element={<ReleaseNotesPage />} />
       <Route path="/print/:id" element={<Protected><ReportPrintPage /></Protected>} />
       <Route element={<Protected><Layout /></Protected>}>
         <Route path="/" element={<Navigate to="/aktivitas" replace />} />
