@@ -61,6 +61,11 @@ export default function AktivitasEditPage() {
   const keyRef = useRef(0)
   // Pesan dialog loading (tidak bisa ditutup) selama proses simpan + unggah.
   const [busyMsg, setBusyMsg] = useState('')
+  // Tambah cepat Jenis Layanan saat kategori belum punya (admin/koordinator).
+  const [newJl, setNewJl] = useState('')
+  const [addingJl, setAddingJl] = useState(false)
+  const [showJlAdder, setShowJlAdder] = useState(false)
+  const canManageMaster = ['admin', 'koordinator_bidang', 'koordinator_subbidang'].includes(me?.role)
 
   async function loadMaster() {
     const [a, b, c, d, e] = await Promise.all([
@@ -178,6 +183,8 @@ export default function AktivitasEditPage() {
     jenisLayanans.filter(j => jlInUnit(j) && (!selCatId || !j.category_id || j.category_id === selCatId)),
     unitOrders.jenis_layanan,
   )
+  // Jenis Layanan wajib hanya bila kategori terpilih memang punya pilihan.
+  const jenisLayananRequired = (isCountOnly || isPerizinan || isService) && jenisLayananOptions.length > 0
 
   // Bila kategori terpilih jadi di luar cakupan unit, kosongkan.
   useEffect(() => {
@@ -263,6 +270,7 @@ export default function AktivitasEditPage() {
     if (subBidangRequired && !form.sub_bidang_id) { setError('Sub Bidang wajib dipilih.'); return }
     if (isService && subBidangHasLokets && !form.loket_id) { setError('Loket wajib dipilih.'); return }
     if (!form.category_id) { setError('Kategori wajib dipilih.'); return }
+    if (jenisLayananRequired && !form.jenis_layanan_id) { setError('Jenis Layanan wajib dipilih.'); return }
     setSaving(true)
     setBusyMsg('Menyimpan aktivitas…')
     const ctx = { date: form.report_date, bidang_id: form.bidang_id, sub_bidang_id: form.sub_bidang_id, loket_id: form.loket_id }
@@ -303,6 +311,58 @@ export default function AktivitasEditPage() {
       if (errs) setError(Object.values(errs).flat().join(', '))
       else setError(err?.response?.data?.message || 'Gagal menyimpan.')
     } finally { setSaving(false); setBusyMsg('') }
+  }
+
+  // Tambah cepat jenis layanan untuk kategori terpilih (scope mengikuti kategori).
+  async function addJenisLayanan() {
+    const name = newJl.trim()
+    if (!name || !form.category_id) return
+    setAddingJl(true)
+    try {
+      const { data } = await api.post('/jenis-layanans', {
+        name,
+        category_id: +form.category_id,
+        scope_level: 'inherit',
+      })
+      setJenisLayanans((prev) => [...prev, data])
+      setForm((f) => ({ ...f, jenis_layanan_id: data.id, purpose: f.purpose || data.name }))
+      setNewJl('')
+      notify('Jenis layanan ditambahkan.')
+    } catch (e) {
+      notify(e?.response?.data?.message || 'Gagal menambah jenis layanan.', 'error')
+    } finally { setAddingJl(false) }
+  }
+
+  // Tampilkan pengisi cepat saat kategori (yang butuh jenis layanan) belum punya pilihan.
+  function renderJlAdder() {
+    const needs = isCountOnly || isPerizinan || isService
+    if (!needs || !form.category_id) return null
+    const isEmpty = jenisLayananOptions.length === 0
+    if (!canManageMaster) {
+      return isEmpty ? (
+        <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-xs text-amber-800">
+          Kategori <b>{selectedCat?.name}</b> belum punya Jenis Layanan. Hubungi admin/koordinator untuk menambahkannya.
+        </div>
+      ) : null
+    }
+    // Panel tambah muncul otomatis bila kosong, atau saat tombol "+ Baru" ditekan.
+    if (!isEmpty && !showJlAdder) return null
+    return (
+      <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3">
+        <div className="text-xs text-amber-800 mb-2">
+          {isEmpty
+            ? <>Kategori <b>{selectedCat?.name}</b> belum punya Jenis Layanan. Tambahkan agar bisa dipilih:</>
+            : <>Tambah Jenis Layanan baru untuk kategori <b>{selectedCat?.name}</b>:</>}
+        </div>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input className="input sm:flex-1" value={newJl} placeholder="Nama jenis layanan baru…"
+            onChange={(e) => setNewJl(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addJenisLayanan() } }} />
+          <button type="button" className="btn-primary btn-sm whitespace-nowrap" disabled={addingJl || !newJl.trim()}
+            onClick={addJenisLayanan}>{addingJl ? 'Menyimpan…' : '+ Tambah Jenis Layanan'}</button>
+        </div>
+      </div>
+    )
   }
 
 return (
@@ -364,8 +424,14 @@ return (
           {isCountOnly ? (
             <>
               <div className="sm:col-span-2 lg:col-span-2">
-                <label className="label">Jenis Layanan<Req /></label>
-                <Select value={form.jenis_layanan_id || ''} placeholder="— Pilih layanan / agensi —" clearable
+                <label className="label flex items-center justify-between gap-2">
+                <span>Jenis Layanan{jenisLayananRequired ? <Req /> : <Opt />}</span>
+                {canManageMaster && (
+                  <button type="button" className="text-brand-600 text-xs font-medium hover:underline"
+                    onClick={() => setShowJlAdder((s) => !s)}>{showJlAdder ? 'Tutup' : '+ Baru'}</button>
+                )}
+              </label>
+                <Select value={form.jenis_layanan_id || ''} placeholder="— Pilih layanan / agensi —" clearable={!jenisLayananRequired}
                   options={jenisLayananOptions.map(j => ({ value: j.id, label: `${j.parent ? j.parent.name + ' › ' : ''}${j.name}` }))}
                   onChange={(v) => {
                     const jl = jenisLayananOptions.find(j => j.id === +v)
@@ -381,8 +447,14 @@ return (
           ) : isPerizinan ? (
             <>
               <div className="sm:col-span-2 lg:col-span-2">
-                <label className="label">Jenis Layanan<Req /></label>
-                <Select value={form.jenis_layanan_id || ''} placeholder="— Pilih layanan PTSP —" clearable
+                <label className="label flex items-center justify-between gap-2">
+                <span>Jenis Layanan{jenisLayananRequired ? <Req /> : <Opt />}</span>
+                {canManageMaster && (
+                  <button type="button" className="text-brand-600 text-xs font-medium hover:underline"
+                    onClick={() => setShowJlAdder((s) => !s)}>{showJlAdder ? 'Tutup' : '+ Baru'}</button>
+                )}
+              </label>
+                <Select value={form.jenis_layanan_id || ''} placeholder="— Pilih layanan PTSP —" clearable={!jenisLayananRequired}
                   options={jenisLayananOptions.map(j => ({ value: j.id, label: `${j.parent ? j.parent.name + ' › ' : ''}${j.name}` }))}
                   onChange={(v) => {
                     const jl = jenisLayananOptions.find(j => j.id === +v)
@@ -413,8 +485,14 @@ return (
           ) : isService ? (
             <>
             <div>
-              <label className="label">Jenis Layanan<Opt /></label>
-              <Select value={form.jenis_layanan_id || ''} placeholder="— Pilih —" clearable
+              <label className="label flex items-center justify-between gap-2">
+                <span>Jenis Layanan{jenisLayananRequired ? <Req /> : <Opt />}</span>
+                {canManageMaster && (
+                  <button type="button" className="text-brand-600 text-xs font-medium hover:underline"
+                    onClick={() => setShowJlAdder((s) => !s)}>{showJlAdder ? 'Tutup' : '+ Baru'}</button>
+                )}
+              </label>
+              <Select value={form.jenis_layanan_id || ''} placeholder="— Pilih —" clearable={!jenisLayananRequired}
                 options={jenisLayananOptions.map(j => ({ value: j.id, label: `${j.parent ? j.parent.name + ' › ' : ''}${j.name}${j.category ? ` · ${j.category.name}` : ''}` }))}
                 onChange={(v) => {
                   const jl = jenisLayananOptions.find(j => j.id === +v)
@@ -482,6 +560,8 @@ return (
             </>
           )}
         </div>
+
+        {renderJlAdder()}
 
         {/* Field teks panjang (full-width) dikumpulkan di akhir form */}
         {isService ? (
