@@ -34,11 +34,26 @@
 
 <div class="header">
   <h1>{{ strtoupper($bidang->name) }}</h1>
+  @if($with_sub ?? false)<h2 style="color:#0c4a6e; font-weight:700;">Rincian per Sub Bidang</h2>@endif
   <h2>Tanggal : {{ $period_label }}</h2>
 </div>
 
 @if($totals['items'] > 0 || count($by_perizinan) > 0)
   @if($totals['items'] > 0)
+  @if(($with_sub ?? false))
+  <div class="section">
+    <h3>Rekap Per Sub Bidang</h3>
+    @forelse($by_sub_bidang as $name => $count)
+      <div class="kv-row">
+        <div class="kv-key">{{ $name }}</div>
+        <div class="kv-val">{{ $count }}</div>
+      </div>
+    @empty
+      <div class="muted">Tidak ada data sub bidang.</div>
+    @endforelse
+  </div>
+  @endif
+
   <div class="section">
     <h3>Rekap Per Loket</h3>
     @forelse($by_loket as $name => $count)

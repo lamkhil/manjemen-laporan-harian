@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
-import { getStoredUser, isAdmin, canManageMaster, scopeLock } from '../api/auth'
+import { getStoredUser, isAdmin, canManageMaster, catScopeLock } from '../api/auth'
 import { useCachedData } from '../lib/useCachedData'
 import RelationManager, { pillAktif } from '../components/RelationManager'
 import { DetailSkeleton } from '../components/Skeleton'
@@ -42,6 +42,33 @@ export function orderComparator(orderIds = []) {
   return (a, b) => (pos(a) - pos(b)) || byLevel(a, b)
 }
 
+// ── Versi KATEGORI (model baru: scope_level + pivot bidangs/sub_bidangs) ──
+export const catScopeLevel = (r) => r.scope_level || 'global'
+
+export function catLevelBadge(r) {
+  const lvl = catScopeLevel(r)
+  if (lvl === 'inherit') return <span className="pill bg-amber-100 text-amber-700">Ikut kategori</span>
+  if (lvl === 'sub_bidang') {
+    return <span className="pill bg-violet-100 text-violet-700">{(r.sub_bidangs || []).map((s) => s.name).join(', ') || 'Sub-Bidang'}</span>
+  }
+  if (lvl === 'bidang') {
+    return <span className="pill bg-blue-100 text-blue-700">{(r.bidangs || []).map((b) => b.name).join(', ') || 'Bidang'}</span>
+  }
+  return <span className="pill bg-slate-100 text-slate-500">Global</span>
+}
+
+const catLevelRank = (r) => { const l = catScopeLevel(r); return l === 'sub_bidang' ? 0 : (l === 'bidang' ? 1 : 2) }
+export function catByLevel(a, b) {
+  return catLevelRank(a) - catLevelRank(b)
+    || (a.sort_order ?? 0) - (b.sort_order ?? 0)
+    || String(a.name || '').localeCompare(String(b.name || ''))
+}
+export function catOrderComparator(orderIds = []) {
+  const ids = orderIds || []
+  const pos = (r) => { const i = ids.indexOf(r.id); return i === -1 ? Number.MAX_SAFE_INTEGER : i }
+  return (a, b) => (pos(a) - pos(b)) || catByLevel(a, b)
+}
+
 export function catSifat(r) {
   const tags = []
   if (r.is_service) tags.push(['Pelayanan', 'bg-sky-100 text-sky-700'])
@@ -55,6 +82,7 @@ export function catSifat(r) {
 
 export const categoryFields = [
   { name: 'name', label: 'Nama', type: 'text', required: true },
+  { name: 'color', label: 'Warna', type: 'color', default: '#3b82f6' },
   { name: 'description', label: 'Deskripsi', type: 'text', colSpan: 2 },
   { name: 'is_service', label: 'Kategori pelayanan (form pemohon)', type: 'checkbox' },
   { name: 'is_perizinan', label: 'Kategori perizinan (4 tahap)', type: 'checkbox' },
@@ -128,19 +156,22 @@ export default function BidangDetailPage() {
 
       <RelationManager
         title="Kategori (Unit)"
-        description="Kategori unit ini + kategori global (warisan, terkunci)."
+        description="Kategori unit ini + kategori global (warisan, terkunci). Kategori bertingkat sub-bidang tidak ditampilkan di sini."
         endpoint="/categories"
-        scope={{ bidang_id: bidId }}
+        scope={{ scope_level: 'bidang', bidang_ids: [bidId] }}
         loadParams={{}}
-        clientFilter={(r) => (!r.bidang_id && !r.sub_bidang_id) || (r.bidang_id === bidId && !r.sub_bidang_id)}
-        sortRows={orderComparator(orders.category)}
+        clientFilter={(r) => {
+          const lvl = r.scope_level || 'global'
+          return lvl === 'global' || (lvl === 'bidang' && (r.bidangs || []).some((b) => b.id === bidId))
+        }}
+        sortRows={catOrderComparator(orders.category)}
         onReorder={saveOrder('category')}
-        rowLock={(r) => scopeLock(user, r)}
+        rowLock={(r) => catScopeLock(user, r)}
         canManage={canManage}
         createLabel="Kategori"
         columns={[
           { key: 'name', label: 'Nama', render: catName },
-          { key: 'level', label: 'Level', render: levelBadge },
+          { key: 'level', label: 'Level', render: catLevelBadge },
           { key: 'sifat', label: 'Sifat', render: catSifat },
           { key: 'is_active', label: 'Aktif', align: 'center', render: (r) => pillAktif(r.is_active) },
         ]}
@@ -149,24 +180,32 @@ export default function BidangDetailPage() {
 
       <RelationManager
         title="Jenis Layanan (Unit)"
-        description="Layanan tingkat unit + layanan global (warisan, terkunci)."
+        description="Layanan unit ini + global/ikut-kategori (warisan, terkunci). Atur cakupan lebih rinci di menu Jenis Layanan."
         endpoint="/jenis-layanans"
-        scope={{ bidang_id: bidId }}
+        scope={{ bidang_ids: [bidId] }}
         loadParams={{}}
-        clientFilter={(r) => (!r.bidang_id && !r.sub_bidang_id) || (r.bidang_id === bidId && !r.sub_bidang_id)}
-        sortRows={orderComparator(orders.jenis_layanan)}
+        clientFilter={(r) => {
+          const l = r.scope_level || 'inherit'
+          return l === 'global' || l === 'inherit' || (l === 'bidang' && (r.bidangs || []).some((b) => b.id === bidId))
+        }}
+        sortRows={catOrderComparator(orders.jenis_layanan)}
         onReorder={saveOrder('jenis_layanan')}
-        rowLock={(r) => scopeLock(user, r)}
+        rowLock={(r) => catScopeLock(user, r)}
         canManage={canManage}
         createLabel="Jenis Layanan"
         columns={[
           { key: 'name', label: 'Nama', render: (r) => <span className="font-medium text-slate-800">{r.parent ? <span className="text-slate-400">{r.parent.name} › </span> : null}{r.name}</span> },
-          { key: 'level', label: 'Level', render: levelBadge },
+          { key: 'level', label: 'Tampil', render: catLevelBadge },
           { key: 'category', label: 'Kategori', render: catPill },
           { key: 'is_active', label: 'Aktif', align: 'center', render: (r) => pillAktif(r.is_active) },
         ]}
         fields={[
           { name: 'name', label: 'Nama', type: 'text', required: true },
+          { name: 'scope_level', label: 'Tingkat Tampil', type: 'select', default: 'bidang', options: [
+            { value: 'inherit', label: 'Ikut Kategori' },
+            { value: 'global', label: 'Global (semua unit)' },
+            { value: 'bidang', label: 'Khusus unit ini' },
+          ] },
           { name: 'parent_id', label: 'Induk (opsional)', type: 'parent' },
           { name: 'category_id', label: 'Kategori', type: 'select', options: catOptions },
           { name: 'description', label: 'Deskripsi', type: 'text', colSpan: 2 },

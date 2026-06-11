@@ -46,6 +46,7 @@ export default function Layout() {
       show: admin || canManage,
       items: [
         admin && { to: '/categories', label: 'Kategori', icon: I.tag },
+        admin && { to: '/jenis-layanans', label: 'Jenis Layanan', icon: I.service },
         admin && { to: '/bidangs', label: 'Unit', icon: I.building },
         !admin && user?.role === 'koordinator_bidang' && user?.bidang_id && { to: `/bidangs/${user.bidang_id}`, label: 'Bidang Saya', icon: I.building },
         !admin && user?.role === 'koordinator_subbidang' && user?.default_sub_bidang_id && { to: `/sub-bidangs/${user.default_sub_bidang_id}`, label: 'Sub Bidang Saya', icon: I.pin },

@@ -11,6 +11,7 @@ import Select from '../components/Select'
 import Modal from '../components/Modal'
 import ActionGroup from '../components/ActionGroup'
 import PeriodFilter from '../components/PeriodFilter'
+import CheckList from '../components/CheckList'
 
 export default function AktivitasPage() {
   const user = getStoredUser()
@@ -78,9 +79,11 @@ export default function AktivitasPage() {
       .catch((e) => notify(e.message || 'Gagal mengunduh rekap.', 'error'))
   }
 
-  function downloadRekapBidang(bidangId, bidangName) {
+  function downloadRekapBidang(bidangId, bidangName, withSub = false) {
     const slug = bidangName.toLowerCase().replace(/\s+/g, '-')
-    downloadFile(`/reports-rekap/bidang/${bidangId}/pdf?from=${rekapFrom}&to=${rekapTo}`, `rekap-${slug}-${periodSuffix()}.pdf`)
+    const sub = withSub ? '&with_sub=1' : ''
+    const tag = withSub ? '-unit-sub' : ''
+    downloadFile(`/reports-rekap/bidang/${bidangId}/pdf?from=${rekapFrom}&to=${rekapTo}${sub}`, `rekap-${slug}${tag}-${periodSuffix()}.pdf`)
       .catch((e) => notify(e.message || 'Gagal mengunduh rekap.', 'error'))
   }
 
@@ -158,9 +161,12 @@ export default function AktivitasPage() {
             { label: 'Rekap PDF (periode terpilih)', icon: '📋', onClick: downloadRekap },
             ...(isAdmin ? [
               { type: 'divider' },
-              { type: 'select', label: 'Rekap per Unit…', icon: '🏢', placeholder: 'Cari unit…',
+              { type: 'select', label: 'Rekap per Unit (unit saja)…', icon: '🏢', placeholder: 'Cari unit…',
                 options: bidangs.map(b => ({ value: b.id, label: b.name })),
                 onSelect: (v) => { const b = bidangs.find(x => x.id === +v); if (b) downloadRekapBidang(b.id, b.name) } },
+              { type: 'select', label: 'Rekap per Unit + Sub Bidang…', icon: '🏢', placeholder: 'Cari unit…',
+                options: bidangs.map(b => ({ value: b.id, label: b.name })),
+                onSelect: (v) => { const b = bidangs.find(x => x.id === +v); if (b) downloadRekapBidang(b.id, b.name, true) } },
               { type: 'select', label: 'Rekap per Sub Bidang…', icon: '🗂️', placeholder: 'Cari sub bidang…',
                 options: subBidangs.map(s => ({ value: s.id, label: s.name })),
                 onSelect: (v) => { const s = subBidangs.find(x => x.id === +v); if (s) downloadRekapSubBidang(s.id, s.name) } },
@@ -384,29 +390,3 @@ export default function AktivitasPage() {
 }
 
 /** Daftar centang multi-pilih ringkas untuk filter ekspor. */
-function CheckList({ label, options, selected, onChange }) {
-  if (!options || options.length === 0) return null
-  const allChecked = selected.length === options.length
-  function toggle(id) {
-    onChange(selected.includes(id) ? selected.filter(x => x !== id) : [...selected, id])
-  }
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-1">
-        <label className="label mb-0">{label}</label>
-        <button type="button" className="text-xs text-brand-600 hover:underline"
-          onClick={() => onChange(allChecked ? [] : options.map(o => o.id))}>
-          {allChecked ? 'Kosongkan' : 'Pilih semua'}
-        </button>
-      </div>
-      <div className="max-h-36 overflow-y-auto rounded-lg border border-slate-200 p-2 grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1">
-        {options.map(o => (
-          <label key={o.id} className="inline-flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" checked={selected.includes(o.id)} onChange={() => toggle(o.id)} />
-            <span className="truncate">{o.name}</span>
-          </label>
-        ))}
-      </div>
-    </div>
-  )
-}

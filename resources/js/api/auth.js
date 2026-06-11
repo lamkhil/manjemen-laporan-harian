@@ -34,6 +34,28 @@ export function scopeLock(user, row) {
   return 'Anda tidak memiliki akses mengubah data ini.'
 }
 
+/**
+ * scopeLock versi KATEGORI (model baru: scope_level + pivot bidangs/sub_bidangs).
+ * null = boleh diedit; string = alasan terkunci (warisan).
+ */
+export function catScopeLock(user, row) {
+  if (isAdmin(user)) return null
+  const lvl = row?.scope_level || 'global'
+  if (user?.role === 'koordinator_bidang') {
+    if (lvl === 'bidang' && (row?.bidangs || []).some((b) => b.id === user?.bidang_id)) return null
+    return lvl === 'global'
+      ? 'Kategori global — hubungi koordinator aplikasi (admin) untuk mengubah.'
+      : 'Di luar bidang Anda — hubungi koordinator aplikasi (admin).'
+  }
+  if (user?.role === 'koordinator_subbidang') {
+    if (lvl === 'sub_bidang' && (row?.sub_bidangs || []).some((s) => s.id === user?.default_sub_bidang_id)) return null
+    return lvl === 'global'
+      ? 'Data global — hubungi koordinator aplikasi (admin) untuk mengubah.'
+      : 'Data tingkat bidang — hubungi koordinator bidang untuk mengubah.'
+  }
+  return 'Anda tidak memiliki akses mengubah data ini.'
+}
+
 export function roleLabel(role) {
   return {
     admin: 'Administrator',

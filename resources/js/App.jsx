@@ -7,6 +7,7 @@ import { getToken, getStoredUser, isAdmin, canManageMaster } from './api/auth'
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
 const CategoriesPage = lazy(() => import('./pages/CategoriesPage'))
+const JenisLayananPage = lazy(() => import('./pages/JenisLayananPage'))
 const BidangPage = lazy(() => import('./pages/BidangPage'))
 const BidangDetailPage = lazy(() => import('./pages/BidangDetailPage'))
 const SubBidangDetailPage = lazy(() => import('./pages/SubBidangDetailPage'))
@@ -60,6 +61,7 @@ export default function App() {
         <Route path="/" element={<Navigate to="/aktivitas" replace />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/categories" element={<AdminRoute><CategoriesPage /></AdminRoute>} />
+        <Route path="/jenis-layanans" element={<AdminRoute><JenisLayananPage /></AdminRoute>} />
         <Route path="/bidangs" element={<AdminRoute><BidangPage /></AdminRoute>} />
         <Route path="/users" element={<ManageRoute><UsersPage /></ManageRoute>} />
         <Route path="/bidangs/:id" element={<ManageRoute><BidangDetailPage /></ManageRoute>} />

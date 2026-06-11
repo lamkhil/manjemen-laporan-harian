@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Bidang;
+use App\Models\JenisLayanan;
+use App\Models\Loket;
 use App\Models\Report;
 use App\Models\ReportItem;
 use App\Models\SubBidang;
@@ -161,6 +163,8 @@ class ReportPdfController extends Controller
                 'perlu_perbaikan' => (int) $g->sum('perlu_perbaikan'),
                 'proses' => (int) $g->sum('proses'),
                 'selesai' => (int) $g->sum('selesai'),
+                // Keterangan proses (per aktor) diambil dari catatan tiap aktivitas.
+                'keterangan' => $g->pluck('notes')->map(fn ($n) => trim((string) $n))->filter()->unique()->implode('; '),
             ])
             ->sortByDesc('berkas_masuk')
             ->values();
@@ -189,37 +193,137 @@ class ReportPdfController extends Controller
     protected function rekapPayload(Request $request): array
     {
         $user = $request->user();
+        $admin = (bool) $user?->isAdmin();
 
         $from = $request->date('from') ?: Carbon::today();
         $to = $request->date('to') ?: $from;
 
+        // ── Master (selalu ditampilkan walau 0) ──
+        // Unit: admin lihat semua; non-admin hanya unitnya sendiri.
+        $bidangs = Bidang::where('is_active', true)
+            ->when(! $admin, fn ($q) => $q->where('id', $user?->bidang_id))
+            ->orderBy('sort_order')->orderBy('name')
+            ->get();
+        $bidangIds = $bidangs->pluck('id');
+
+        $subsByBidang = SubBidang::where('is_active', true)
+            ->whereIn('bidang_id', $bidangIds)
+            ->orderBy('sort_order')->orderBy('name')
+            ->get()->groupBy('bidang_id');
+
+        $loketsBySub = Loket::where('is_active', true)
+            ->whereIn('sub_bidang_id', $subsByBidang->collapse()->pluck('id'))
+            ->orderBy('sort_order')->orderBy('name')
+            ->get()->groupBy('sub_bidang_id');
+
+        // Jenis layanan master per unit (induk saja): pisahkan perizinan & "Verifikasi Berkas".
+        $jlByBidang = JenisLayanan::where('is_active', true)
+            ->whereNull('parent_id')
+            ->whereIn('bidang_id', $bidangIds)
+            ->with('category:id,name,is_perizinan')
+            ->orderBy('sort_order')->orderBy('name')
+            ->get()->groupBy('bidang_id');
+
+        // ── Data periode (ter-scope) ──
         $reports = Report::query()
             ->with([
-                'user:id,name',
-                'bidang:id,name',
-                'category:id,name,is_service,is_violation',
-                'items.category',
+                'items.category:id,name,is_perizinan',
                 'items.loket:id,name',
-                'items.subBidang:id,name',
                 'items.jenisLayanan:id,name,parent_id',
                 'items.jenisLayanan.parent:id,name',
-                'items.photos',
             ])
-            // Non-admin: hanya laporan miliknya sendiri.
-            ->when(! $user?->isAdmin(), fn ($q) => $q->where('user_id', $user->id))
+            ->when(! $admin, fn ($q) => $q->where('user_id', $user->id))
             ->whereBetween('report_date', [$from->toDateString(), $to->toDateString()])
-            ->orderBy('report_date')
-            ->orderBy('bidang_id')
-            ->orderBy('id')
             ->get();
+        $itemsByBidang = $reports->groupBy('bidang_id')->map(fn ($rs) => $rs->flatMap->items);
 
-        $byBidang = $reports->groupBy(fn ($r) => $r->bidang?->name ?? '— Tanpa Bidang —');
+        // Pemetaan item ke jenis layanan induk (roll-up anak → induk).
+        $parentId = fn ($i) => $i->jenisLayanan?->parent_id ?: $i->jenis_layanan_id;
 
-        $totalReports = $reports->count();
-        $totalItems = (int) $reports->sum(fn ($r) => $r->items->reject(fn ($i) => $i->category?->is_perizinan)->sum('jumlah'));
-        $totalViolations = $reports->sum('violations_count');
-        $serviceReports = $reports->filter(fn ($r) => $r->category?->is_service)->count();
-        $byPerizinan = $this->funnelByLayanan($reports->flatMap->items);
+        $units = $bidangs->map(function ($bidang) use ($subsByBidang, $loketsBySub, $jlByBidang, $itemsByBidang, $parentId) {
+            $unitItems = $itemsByBidang->get($bidang->id, collect());
+            // Hanya laporkan unit yang ada laporannya pada periode ini.
+            if ($unitItems->isEmpty()) {
+                return null;
+            }
+            $loketItems = $unitItems->filter(fn ($i) => $i->loket_id);
+            $nonLoket = $unitItems->reject(fn ($i) => $i->loket_id);
+
+            // Sub unit: hanya yang ada datanya; tetap menampilkan SEMUA loket aktifnya (incl 0).
+            $subWithData = $loketItems->pluck('sub_bidang_id')->filter()->unique()->all();
+            $subs = ($subsByBidang->get($bidang->id, collect()))
+                ->filter(fn ($sub) => in_array($sub->id, $subWithData))
+                ->map(function ($sub) use ($loketsBySub, $loketItems) {
+                $subItems = $loketItems->where('sub_bidang_id', $sub->id);
+                $cnt = $subItems->groupBy('loket_id')->map(fn ($g) => (int) $g->sum('jumlah'));
+                $masterLokets = $loketsBySub->get($sub->id, collect());
+                $lokets = collect();
+                $seen = [];
+                foreach ($masterLokets as $lk) {
+                    $lokets->push(['name' => $lk->name, 'count' => (int) ($cnt[$lk->id] ?? 0)]);
+                    $seen[$lk->id] = true;
+                }
+                foreach ($subItems->whereNotNull('loket_id')->groupBy('loket_id') as $lid => $g) {
+                    if (! isset($seen[$lid])) {
+                        $lokets->push(['name' => $g->first()->loket?->name ?: 'Loket', 'count' => (int) $g->sum('jumlah')]);
+                    }
+                }
+
+                return [
+                    'name' => $sub->name,
+                    'lokets' => $lokets->values(),
+                    'loket_total' => (int) $subItems->sum('jumlah'),
+                ];
+            })->values();
+
+            // ── Blok Layanan Unit (independen dari sub) ──
+            $jlMaster = $jlByBidang->get($bidang->id, collect());
+
+            // Tabel perizinan: hanya bila unit punya item perizinan; saat tampil, enumerasi SEMUA jenis layanan perizinan (incl 0).
+            $perizSource = $nonLoket->filter(fn ($i) => $i->category?->is_perizinan);
+            $perizItems = $perizSource->groupBy($parentId);
+            $perizinan = $perizSource->isEmpty() ? collect() : $jlMaster->filter(fn ($j) => $j->category?->is_perizinan)->map(function ($j) use ($perizItems) {
+                $g = $perizItems->get($j->id, collect());
+
+                return [
+                    'name' => $j->name,
+                    'berkas_masuk' => (int) $g->sum('berkas_masuk'),
+                    'perlu_perbaikan' => (int) $g->sum('perlu_perbaikan'),
+                    'proses' => (int) $g->sum('proses'),
+                    'selesai' => (int) $g->sum('selesai'),
+                    'keterangan' => $g->pluck('notes')->map(fn ($n) => trim((string) $n))->filter()->unique()->implode('; '),
+                ];
+            })->values();
+
+            // Rekap Jenis Layanan/Keperluan unit: hanya bila ada datanya; saat tampil, enumerasi "Verifikasi Berkas" (incl 0) + sisanya.
+            $nonPeriz = $nonLoket->reject(fn ($i) => $i->category?->is_perizinan);
+            $jenis = collect();
+            if ($nonPeriz->isNotEmpty()) {
+                $byParent = $nonPeriz->groupBy($parentId);
+                $verifJl = $jlMaster->filter(fn ($j) => $j->category && ! $j->category->is_perizinan && $j->category->name === 'Verifikasi Berkas');
+                $used = [];
+                foreach ($verifJl as $j) {
+                    $jenis->push(['name' => $j->name, 'count' => (int) ($byParent->get($j->id, collect())->sum('jumlah'))]);
+                    $used[$j->id] = true;
+                }
+                // Item non-perizinan lain yang ada datanya (mis. kegiatan), dikelompokkan per jenis layanan/keperluan.
+                $rest = $nonPeriz->reject(fn ($i) => isset($used[$parentId($i)]))
+                    ->groupBy(fn ($i) => $i->jenisLayanan?->parent?->name ?: $i->jenisLayanan?->name ?: ($i->purpose ?: '—'))
+                    ->map(fn ($g, $name) => ['name' => $name, 'count' => (int) $g->sum('jumlah')])
+                    ->sortByDesc('count');
+                foreach ($rest as $r) {
+                    $jenis->push($r);
+                }
+            }
+
+            return [
+                'name' => $bidang->name,
+                'subs' => $subs,
+                'jenis' => $jenis->values(),
+                'jenis_total' => (int) $nonPeriz->sum('jumlah'),
+                'perizinan' => $perizinan,
+            ];
+        })->filter()->values();
 
         $hari = [
             'Sunday' => 'Minggu', 'Monday' => 'Senin', 'Tuesday' => 'Selasa',
@@ -235,15 +339,7 @@ class ReportPdfController extends Controller
             'from' => $from,
             'to' => $to,
             'period_label' => $from->equalTo($to) ? $fmt($from) : ($fmt($from) . ' s.d. ' . $fmt($to)),
-            'reports' => $reports,
-            'by_bidang' => $byBidang,
-            'by_perizinan' => $byPerizinan,
-            'totals' => [
-                'reports' => $totalReports,
-                'items' => $totalItems,
-                'violations' => $totalViolations,
-                'service' => $serviceReports,
-            ],
+            'units' => $units,
         ];
     }
 
@@ -274,6 +370,8 @@ class ReportPdfController extends Controller
 
         $from = $request->date('from') ?: Carbon::today();
         $to = $request->date('to') ?: $from;
+        // Varian "unit + sub": tampilkan juga breakdown per sub bidang.
+        $withSub = $request->boolean('with_sub');
 
         $reports = Report::query()
             ->with([
@@ -297,6 +395,7 @@ class ReportPdfController extends Controller
         $pemohonItems = $allItems->reject(fn ($i) => $i->category?->is_perizinan);
 
         $byLoket = $pemohonItems->groupBy(fn ($i) => $i->loket?->name ?: '-')->map(fn ($g) => $g->sum('jumlah'))->sortDesc();
+        $bySubBidang = $pemohonItems->groupBy(fn ($i) => $i->subBidang?->name ?: '— Tanpa Sub Bidang —')->map(fn ($g) => $g->sum('jumlah'))->sortDesc();
         // Roll-up ke induk jenis layanan bila ada (mis. KTP/KEPENDUDUKAN → DISPENDUKCAPIL).
         $byJenis = $pemohonItems->groupBy(fn ($i) => $i->jenisLayanan?->parent?->name ?: $i->jenisLayanan?->name ?: ($i->purpose ?: '-'))->map(fn ($g) => $g->sum('jumlah'))->sortDesc();
         $byCategory = $reports->groupBy(fn ($r) => $r->category?->name ?: '-');
@@ -319,10 +418,12 @@ class ReportPdfController extends Controller
             'bidang' => $bidang,
             'from' => $from,
             'to' => $to,
+            'with_sub' => $withSub,
             'period_label' => $from->equalTo($to) ? $fmt($from) : ($fmt($from) . ' s.d. ' . $fmt($to)),
             'reports' => $reports,
             'all_items' => $allItems,
             'by_loket' => $byLoket,
+            'by_sub_bidang' => $bySubBidang,
             'by_jenis' => $byJenis,
             'by_category' => $byCategory,
             'by_perizinan' => $byPerizinan,

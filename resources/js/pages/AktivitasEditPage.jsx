@@ -73,7 +73,7 @@ export default function AktivitasEditPage() {
     setCategories(a.data); setSubBidangs(b.data); setLokets(c.data); setJenisLayanans(d.data); setBidangs(e.data)
     // Kategori default ke kategori GLOBAL pertama (selalu valid lintas unit).
     if (isNew) {
-      const firstGlobal = a.data.find((c) => !c.bidang_id && !c.sub_bidang_id) || a.data[0]
+      const firstGlobal = a.data.find((c) => (c.scope_level || 'global') === 'global') || a.data[0]
       setForm((f) => ({ ...f, category_id: f.category_id || firstGlobal?.id || '' }))
     }
     // Sub-bidang user yang belum punya bidang: turunkan bidang dari sub-bidangnya.
@@ -144,31 +144,39 @@ export default function AktivitasEditPage() {
   }
 
   const selCatId = form.category_id ? +form.category_id : null
-  // JENIS LAYANAN — filter berdasarkan UNIT + KATEGORI terpilih.
-  // Unit (KUMULATIF): GLOBAL + layanan level bidang + layanan spesifik sub terpilih.
+
+  // KATEGORI — KUMULATIF: global + level bidang + spesifik sub, agar kategori milik
+  // bidang (mis. Kehadiran/Perizinan) tetap tersedia walau sub-bidang dipilih.
+  // Cakupan multi: scope_level menentukan tingkat tampil; bisa beberapa bidang/sub.
+  const inCategoryScope = (c) => {
+    const lvl = c.scope_level || 'global'
+    if (lvl === 'global') return true
+    if (lvl === 'bidang') return !!formBidangId && (c.bidangs || []).some((b) => b.id === formBidangId)
+    if (lvl === 'sub_bidang') return !!subId && (c.sub_bidangs || []).some((s) => s.id === subId)
+    return false
+  }
+  const categoryOptions = sortByOrder(
+    categories.filter(c => inCategoryScope(c)),
+    unitOrders.category,
+  )
+
+  // JENIS LAYANAN — cakupan via scope_level. 'inherit' = ikut kategorinya (kategori di sub →
+  // layanannya ikut di sub); selain itu pakai cakupan sendiri (global/bidang/sub, bisa multi).
   const jlInUnit = (j) => {
-    if (!j.bidang_id && !j.sub_bidang_id) return true
-    if (subId && j.sub_bidang_id === subId) return true
-    if (formBidangId && j.bidang_id === formBidangId && !j.sub_bidang_id) return true
+    const lvl = j.scope_level || 'inherit'
+    if (lvl === 'inherit') {
+      if (j.category_id) { const cat = catById[j.category_id]; return cat ? inCategoryScope(cat) : true }
+      return true
+    }
+    if (lvl === 'global') return true
+    if (lvl === 'bidang') return !!formBidangId && (j.bidangs || []).some((b) => b.id === formBidangId)
+    if (lvl === 'sub_bidang') return !!subId && (j.sub_bidangs || []).some((s) => s.id === subId)
     return false
   }
   // Kategori: hanya layanan dengan kategori yang dipilih (layanan tanpa kategori tetap tampil).
   const jenisLayananOptions = sortByOrder(
     jenisLayanans.filter(j => jlInUnit(j) && (!selCatId || !j.category_id || j.category_id === selCatId)),
     unitOrders.jenis_layanan,
-  )
-
-  // KATEGORI — KUMULATIF: global + level bidang + spesifik sub, agar kategori milik
-  // bidang (mis. Kehadiran/Perizinan) tetap tersedia walau sub-bidang dipilih.
-  const inCategoryScope = (c) => {
-    if (!c.bidang_id && !c.sub_bidang_id) return true
-    if (subId && c.sub_bidang_id === subId) return true
-    if (formBidangId && c.bidang_id === formBidangId && !c.sub_bidang_id) return true
-    return false
-  }
-  const categoryOptions = sortByOrder(
-    categories.filter(c => inCategoryScope(c)),
-    unitOrders.category,
   )
 
   // Bila kategori terpilih jadi di luar cakupan unit, kosongkan.

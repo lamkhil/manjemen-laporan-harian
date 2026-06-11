@@ -6,9 +6,9 @@ import { clearCache } from '../lib/cache'
 import { notify } from '../lib/toast'
 import { TableSkeleton } from '../components/Skeleton'
 import Modal from '../components/Modal'
-import Select from '../components/Select'
+import CheckList from '../components/CheckList'
 
-const empty = { name: '', color: '#3b82f6', bidang_id: '', sub_bidang_id: '', is_violation: false, is_service: false, is_perizinan: false, is_count_only: false, is_active: true, sort_order: 0, description: '' }
+const empty = { name: '', color: '#3b82f6', scope_level: 'global', bidang_ids: [], sub_bidang_ids: [], is_violation: false, is_service: false, is_perizinan: false, is_count_only: false, is_active: true, sort_order: 0, description: '' }
 
 export default function CategoriesPage() {
   const user = getStoredUser()
@@ -30,7 +30,17 @@ export default function CategoriesPage() {
   }
 
   function startNew() { setEditing('new'); setForm(empty); setError('') }
-  function startEdit(cat) { setEditing(cat.id); setForm({ ...empty, ...cat }); setError('') }
+  function startEdit(cat) {
+    setEditing(cat.id)
+    setForm({
+      ...empty,
+      ...cat,
+      scope_level: cat.scope_level || 'global',
+      bidang_ids: (cat.bidangs || []).map((b) => b.id),
+      sub_bidang_ids: (cat.sub_bidangs || []).map((s) => s.id),
+    })
+    setError('')
+  }
   function cancel() { setEditing(null); setForm(empty); setError('') }
 
   async function save(e) {
@@ -78,18 +88,28 @@ export default function CategoriesPage() {
               <label className="label">Warna</label>
               <input className="input" type="color" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} />
             </div>
-            <div>
-              <label className="label">Unit / Bidang <span className="text-slate-400 font-normal">(kosong = global)</span></label>
-              <Select value={form.bidang_id || ''} placeholder="— Global (semua unit) —" clearable
-                options={bidangs.map(b => ({ value: b.id, label: b.name }))}
-                onChange={(v) => setForm({ ...form, bidang_id: v, sub_bidang_id: '' })} />
+            <div className="md:col-span-2">
+              <label className="label">Tingkat Tampil</label>
+              <div className="flex flex-wrap gap-1">
+                {[['global', 'Global (semua unit)'], ['bidang', 'Per Bidang'], ['sub_bidang', 'Per Sub Bidang']].map(([v, lbl]) => (
+                  <button key={v} type="button" onClick={() => setForm({ ...form, scope_level: v })}
+                    className={`btn-sm rounded-lg ${form.scope_level === v ? 'btn-primary' : 'btn-ghost'}`}>{lbl}</button>
+                ))}
+              </div>
+              <p className="text-[11px] text-slate-400 mt-1">Global = berlaku di semua unit. Per Bidang/Sub Bidang = pilih satu atau beberapa.</p>
             </div>
-            <div>
-              <label className="label">Sub Bidang <span className="text-slate-400 font-normal">(opsional)</span></label>
-              <Select value={form.sub_bidang_id || ''} placeholder="— Tidak ada —" clearable disabled={!form.bidang_id}
-                options={subBidangs.filter(s => !form.bidang_id || s.bidang_id === +form.bidang_id).map(s => ({ value: s.id, label: s.name }))}
-                onChange={(v) => setForm({ ...form, sub_bidang_id: v })} />
-            </div>
+            {form.scope_level === 'bidang' && (
+              <div className="md:col-span-2">
+                <CheckList label="Pilih Bidang (boleh lebih dari satu)" options={bidangs}
+                  selected={form.bidang_ids} onChange={(ids) => setForm({ ...form, bidang_ids: ids })} />
+              </div>
+            )}
+            {form.scope_level === 'sub_bidang' && (
+              <div className="md:col-span-2">
+                <CheckList label="Pilih Sub Bidang (boleh lintas unit)" options={subBidangs}
+                  selected={form.sub_bidang_ids} onChange={(ids) => setForm({ ...form, sub_bidang_ids: ids })} />
+              </div>
+            )}
             <div className="md:col-span-2">
               <label className="label">Deskripsi</label>
               <textarea className="input" rows={2} value={form.description || ''} onChange={(e) => setForm({ ...form, description: e.target.value })} />
@@ -130,7 +150,13 @@ export default function CategoriesPage() {
             {items.map((c) => (
               <tr key={c.id}>
                 <td className="font-medium text-slate-800">{c.name}</td>
-                <td className="text-xs text-slate-500">{c.sub_bidang?.name || c.bidang?.name || <span className="pill bg-slate-100 text-slate-500">Global</span>}</td>
+                <td className="text-xs text-slate-500">
+                  {c.scope_level === 'bidang'
+                    ? <>Bidang: {(c.bidangs || []).map((b) => b.name).join(', ') || '—'}</>
+                    : c.scope_level === 'sub_bidang'
+                      ? <>Sub: {(c.sub_bidangs || []).map((s) => s.name).join(', ') || '—'}</>
+                      : <span className="pill bg-slate-100 text-slate-500">Global</span>}
+                </td>
                 <td className="text-center"><span className="inline-block w-5 h-5 rounded ring-1 ring-slate-200" style={{ background: c.color }} /></td>
                 <td className="text-center">{c.is_violation ? <span className="pill bg-red-100 text-red-700">YA</span> : <span className="text-slate-300">—</span>}</td>
                 <td className="text-center">{c.is_service ? <span className="pill bg-sky-100 text-sky-700">YA</span> : <span className="text-slate-300">—</span>}</td>

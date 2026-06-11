@@ -3,27 +3,28 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
-use App\Models\SubBidang;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class CategoryController extends Controller
 {
+    private const WITH = ['bidangs:id,name', 'subBidangs:id,name,bidang_id'];
+
     public function index(Request $request): JsonResponse
     {
         $q = Category::query()
-            ->with(['bidang:id,name', 'subBidang:id,name,bidang_id'])
+            ->with(self::WITH)
             ->orderBy('sort_order')->orderBy('name');
 
         if ($request->boolean('active_only')) {
             $q->where('is_active', true);
         }
         if ($bid = $request->integer('bidang_id')) {
-            $q->where('bidang_id', $bid);
+            $q->whereHas('bidangs', fn ($b) => $b->where('bidangs.id', $bid));
         }
         if ($sub = $request->integer('sub_bidang_id')) {
-            $q->where('sub_bidang_id', $sub);
+            $q->whereHas('subBidangs', fn ($s) => $s->where('sub_bidangs.id', $sub));
         }
         if ($request->boolean('mine')) {
             $this->scopeToUser($q, $request->user());
@@ -39,31 +40,20 @@ class CategoryController extends Controller
     {
         $this->authorizeManageMaster($request);
 
-        $data = $request->validate([
-            'name' => 'required|string|max:255|unique:categories,name',
-            'bidang_id' => 'nullable|exists:bidangs,id',
-            'sub_bidang_id' => 'nullable|exists:sub_bidangs,id',
-            'color' => 'nullable|string|max:16',
-            'icon' => 'nullable|string|max:32',
-            'is_violation' => 'boolean',
-            'is_service' => 'boolean',
-            'is_perizinan' => 'boolean',
-            'is_count_only' => 'boolean',
-            'description' => 'nullable|string',
-            'is_active' => 'boolean',
-            'sort_order' => 'integer',
-        ]);
+        $data = $request->validate($this->rules());
 
-        $data = $this->normalizeScope($request->user(), $data);
-        $this->assertCanManageData($request->user(), $data);
-        $category = Category::create($data);
+        $scope = $this->resolveScope($request->user(), $data);
+        $this->assertScopeAllowed($request->user(), $scope);
 
-        return response()->json($category->load(['bidang:id,name', 'subBidang:id,name,bidang_id']), 201);
+        $category = Category::create($this->attrs($data, $scope));
+        $this->syncScope($category, $scope);
+
+        return response()->json($category->load(self::WITH), 201);
     }
 
     public function show(Category $category): JsonResponse
     {
-        return response()->json($category);
+        return response()->json($category->load(self::WITH));
     }
 
     public function update(Request $request, Category $category): JsonResponse
@@ -71,92 +61,19 @@ class CategoryController extends Controller
         $this->authorizeManageMaster($request);
         $this->assertCanManageRecord($request->user(), $category);
 
-        $data = $request->validate([
-            'name' => 'sometimes|string|max:255|unique:categories,name,' . $category->id,
-            'bidang_id' => 'nullable|exists:bidangs,id',
-            'sub_bidang_id' => 'nullable|exists:sub_bidangs,id',
-            'color' => 'nullable|string|max:16',
-            'icon' => 'nullable|string|max:32',
-            'is_violation' => 'boolean',
-            'is_service' => 'boolean',
-            'is_perizinan' => 'boolean',
-            'is_count_only' => 'boolean',
-            'description' => 'nullable|string',
-            'is_active' => 'boolean',
-            'sort_order' => 'integer',
-        ]);
+        $data = $request->validate($this->rules($category->id));
 
-        $data = $this->normalizeScope($request->user(), $data);
-        $this->assertCanManageData($request->user(), array_merge(
-            ['bidang_id' => $category->bidang_id, 'sub_bidang_id' => $category->sub_bidang_id],
-            $data,
-        ));
-        $category->update($data);
-
-        return response()->json($category->load(['bidang:id,name', 'subBidang:id,name,bidang_id']));
-    }
-
-    /**
-     * Turunkan/paksa cakupan kategori sesuai role. Admin bebas; koordinator dikunci ke unitnya.
-     * Sub-bidang menentukan bidang induknya.
-     */
-    protected function normalizeScope(User $user, array $data): array
-    {
-        if ($user->isKoordinatorSubbidang()) {
-            $data['sub_bidang_id'] = $user->default_sub_bidang_id;
-        }
-        if (! empty($data['sub_bidang_id'])) {
-            $data['bidang_id'] = SubBidang::find($data['sub_bidang_id'])?->bidang_id;
-        } elseif ($user->isKoordinatorBidang()) {
-            $data['bidang_id'] = $user->bidang_id;
+        if ($request->has('scope_level')) {
+            $scope = $this->resolveScope($request->user(), $data);
+            $this->assertScopeAllowed($request->user(), $scope);
+            $category->update($this->attrs($data, $scope));
+            $this->syncScope($category, $scope);
+        } else {
+            // Edit tanpa info cakupan (mis. dari pengelola Unit/Sub) → jangan ubah cakupan.
+            $category->update(collect($data)->except(['bidang_ids', 'sub_bidang_ids', 'scope_level'])->all());
         }
 
-        return $data;
-    }
-
-    protected function scopeToUser($q, User $user): void
-    {
-        if ($user->isKoordinatorBidang()) {
-            $q->where('bidang_id', $user->bidang_id);
-        } elseif ($user->isKoordinatorSubbidang()) {
-            $q->where('sub_bidang_id', $user->default_sub_bidang_id);
-        }
-    }
-
-    protected function assertCanManageData(User $user, array $data): void
-    {
-        if ($user->isAdmin()) {
-            return;
-        }
-        if ($user->isKoordinatorBidang()) {
-            abort_unless(($data['bidang_id'] ?? null) == $user->bidang_id, 403, 'Di luar bidang Anda.');
-
-            return;
-        }
-        if ($user->isKoordinatorSubbidang()) {
-            abort_unless(($data['sub_bidang_id'] ?? null) == $user->default_sub_bidang_id, 403, 'Bukan sub-bidang Anda.');
-
-            return;
-        }
-        abort(403);
-    }
-
-    protected function assertCanManageRecord(User $user, Category $category): void
-    {
-        if ($user->isAdmin()) {
-            return;
-        }
-        if ($user->isKoordinatorBidang()) {
-            abort_unless($category->bidang_id == $user->bidang_id, 403, 'Di luar bidang Anda.');
-
-            return;
-        }
-        if ($user->isKoordinatorSubbidang()) {
-            abort_unless($category->sub_bidang_id == $user->default_sub_bidang_id, 403, 'Bukan sub-bidang Anda.');
-
-            return;
-        }
-        abort(403);
+        return response()->json($category->load(self::WITH));
     }
 
     public function destroy(Request $request, Category $category): JsonResponse
@@ -173,5 +90,127 @@ class CategoryController extends Controller
         $category->delete();
 
         return response()->json(['message' => 'deleted']);
+    }
+
+    /** Aturan validasi store/update (id diberikan saat update untuk unique). */
+    protected function rules(?int $ignoreId = null): array
+    {
+        return [
+            'name' => ($ignoreId ? 'sometimes' : 'required') . '|string|max:255|unique:categories,name' . ($ignoreId ? ',' . $ignoreId : ''),
+            'scope_level' => 'nullable|in:global,bidang,sub_bidang',
+            'bidang_ids' => 'array',
+            'bidang_ids.*' => 'integer|exists:bidangs,id',
+            'sub_bidang_ids' => 'array',
+            'sub_bidang_ids.*' => 'integer|exists:sub_bidangs,id',
+            'color' => 'nullable|string|max:16',
+            'icon' => 'nullable|string|max:32',
+            'is_violation' => 'boolean',
+            'is_service' => 'boolean',
+            'is_perizinan' => 'boolean',
+            'is_count_only' => 'boolean',
+            'description' => 'nullable|string',
+            'is_active' => 'boolean',
+            'sort_order' => 'integer',
+        ];
+    }
+
+    /** Atribut non-relasi yang disimpan ke kolom categories. */
+    protected function attrs(array $data, array $scope): array
+    {
+        $attrs = collect($data)->except(['bidang_ids', 'sub_bidang_ids', 'scope_level'])->all();
+        $attrs['scope_level'] = $scope['scope_level'];
+
+        return $attrs;
+    }
+
+    /**
+     * Tentukan cakupan akhir sesuai role. Admin bebas; koordinator dikunci ke unit/sub-nya.
+     * Cakupan bersifat eksklusif: global / beberapa bidang / beberapa sub bidang.
+     */
+    protected function resolveScope(User $user, array $data): array
+    {
+        $level = $data['scope_level'] ?? 'global';
+        $bidangIds = array_values(array_unique(array_map('intval', $data['bidang_ids'] ?? [])));
+        $subIds = array_values(array_unique(array_map('intval', $data['sub_bidang_ids'] ?? [])));
+
+        if ($user->isKoordinatorSubbidang()) {
+            $level = 'sub_bidang';
+            $subIds = array_values(array_filter([(int) $user->default_sub_bidang_id]));
+            $bidangIds = [];
+        } elseif ($user->isKoordinatorBidang()) {
+            $level = 'bidang';
+            $bidangIds = array_values(array_filter([(int) $user->bidang_id]));
+            $subIds = [];
+        }
+
+        // Bersihkan sesuai tingkat tampil terpilih.
+        if ($level === 'bidang') {
+            $subIds = [];
+        } elseif ($level === 'sub_bidang') {
+            $bidangIds = [];
+        } else {
+            $level = 'global';
+            $bidangIds = [];
+            $subIds = [];
+        }
+
+        return ['scope_level' => $level, 'bidang_ids' => $bidangIds, 'sub_bidang_ids' => $subIds];
+    }
+
+    protected function syncScope(Category $category, array $scope): void
+    {
+        $category->bidangs()->sync($scope['scope_level'] === 'bidang' ? $scope['bidang_ids'] : []);
+        $category->subBidangs()->sync($scope['scope_level'] === 'sub_bidang' ? $scope['sub_bidang_ids'] : []);
+    }
+
+    protected function scopeToUser($q, User $user): void
+    {
+        if ($user->isKoordinatorBidang()) {
+            $q->whereHas('bidangs', fn ($b) => $b->where('bidangs.id', $user->bidang_id));
+        } elseif ($user->isKoordinatorSubbidang()) {
+            $q->whereHas('subBidangs', fn ($s) => $s->where('sub_bidangs.id', $user->default_sub_bidang_id));
+        }
+    }
+
+    protected function assertScopeAllowed(User $user, array $scope): void
+    {
+        if ($user->isAdmin()) {
+            return;
+        }
+        if ($user->isKoordinatorBidang()) {
+            abort_unless(empty($scope['sub_bidang_ids']), 403, 'Di luar bidang Anda.');
+            foreach ($scope['bidang_ids'] as $id) {
+                abort_unless($id == $user->bidang_id, 403, 'Di luar bidang Anda.');
+            }
+
+            return;
+        }
+        if ($user->isKoordinatorSubbidang()) {
+            abort_unless(empty($scope['bidang_ids']), 403, 'Bukan sub-bidang Anda.');
+            foreach ($scope['sub_bidang_ids'] as $id) {
+                abort_unless($id == $user->default_sub_bidang_id, 403, 'Bukan sub-bidang Anda.');
+            }
+
+            return;
+        }
+        abort(403);
+    }
+
+    protected function assertCanManageRecord(User $user, Category $category): void
+    {
+        if ($user->isAdmin()) {
+            return;
+        }
+        if ($user->isKoordinatorBidang()) {
+            abort_unless($category->bidangs()->where('bidangs.id', $user->bidang_id)->exists(), 403, 'Di luar bidang Anda.');
+
+            return;
+        }
+        if ($user->isKoordinatorSubbidang()) {
+            abort_unless($category->subBidangs()->where('sub_bidangs.id', $user->default_sub_bidang_id)->exists(), 403, 'Bukan sub-bidang Anda.');
+
+            return;
+        }
+        abort(403);
     }
 }

@@ -6,6 +6,7 @@ import { useCachedData } from '../lib/useCachedData'
 import { clearCache } from '../lib/cache'
 import { notify } from '../lib/toast'
 import RelationManager, { pillAktif } from '../components/RelationManager'
+import { catLevelBadge } from './BidangDetailPage'
 import { TableSkeleton } from '../components/Skeleton'
 import Modal from '../components/Modal'
 
@@ -129,20 +130,25 @@ export default function BidangPage() {
 
       {isAdmin && (
         <RelationManager
-          title="Jenis Layanan Global"
-          description="Layanan yang berlaku untuk semua unit (tanpa induk)."
+          title="Jenis Layanan (Global / Ikut Kategori)"
+          description="Layanan tidak khusus unit. Atur cakupan per bidang/sub di menu Jenis Layanan."
           endpoint="/jenis-layanans"
           scope={{}}
-          clientFilter={(r) => !r.bidang_id && !r.sub_bidang_id}
+          clientFilter={(r) => { const l = r.scope_level || 'inherit'; return l === 'global' || l === 'inherit' }}
           canManage={isAdmin}
           createLabel="Jenis Layanan"
           columns={[
             { key: 'name', label: 'Nama', render: (r) => <span className="font-medium text-slate-800">{r.parent ? <span className="text-slate-400">{r.parent.name} › </span> : null}{r.name}</span> },
+            { key: 'level', label: 'Tampil', render: catLevelBadge },
             { key: 'category', label: 'Kategori', render: (r) => r.category ? <span className="pill" style={{ background: (r.category.color || '#e2e8f0') + '22', color: r.category.color || '#475569' }}>{r.category.name}</span> : <span className="text-slate-300">—</span> },
             { key: 'is_active', label: 'Aktif', align: 'center', render: (r) => pillAktif(r.is_active) },
           ]}
           fields={[
             { name: 'name', label: 'Nama', type: 'text', required: true },
+            { name: 'scope_level', label: 'Tingkat Tampil', type: 'select', default: 'global', options: [
+              { value: 'inherit', label: 'Ikut Kategori' },
+              { value: 'global', label: 'Global (semua unit)' },
+            ] },
             { name: 'parent_id', label: 'Induk (opsional)', type: 'parent' },
             { name: 'category_id', label: 'Kategori', type: 'select', options: categories.map((c) => ({ value: c.id, label: c.name })) },
             { name: 'description', label: 'Deskripsi', type: 'text', colSpan: 2 },

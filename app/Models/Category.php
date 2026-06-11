@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
@@ -12,6 +13,7 @@ class Category extends Model
     protected $fillable = [
         'bidang_id',
         'sub_bidang_id',
+        'scope_level',
         'name',
         'slug',
         'color',
@@ -54,6 +56,17 @@ class Category extends Model
     public function subBidang(): BelongsTo
     {
         return $this->belongsTo(SubBidang::class);
+    }
+
+    // Cakupan multi: kategori bisa ditautkan ke beberapa bidang ATAU beberapa sub bidang.
+    public function bidangs(): BelongsToMany
+    {
+        return $this->belongsToMany(Bidang::class, 'category_bidang');
+    }
+
+    public function subBidangs(): BelongsToMany
+    {
+        return $this->belongsToMany(SubBidang::class, 'category_sub_bidang');
     }
 
     public function reportItems(): HasMany
