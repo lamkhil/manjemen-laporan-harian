@@ -20,17 +20,21 @@ export default function Select({
   searchable = true,
   clearable = false,
   className = '',
+  onCreate, // bila diisi: dropdown bisa menambah entri baru dari teks yang diketik
+  createLabel = 'Tambah',
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const [coords, setCoords] = useState(null)
+  const [creating, setCreating] = useState(false)
   const ref = useRef(null)
   const panelRef = useRef(null)
   const searchRef = useRef(null)
 
+  const canCreate = typeof onCreate === 'function'
   const selected = options.find((o) => String(o.value) === String(value))
-  const useSearch = searchable && options.length > 7
+  const useSearch = (searchable && options.length > 7) || canCreate
 
   const filtered = useMemo(() => {
     if (!useSearch || !query) return options
@@ -79,6 +83,16 @@ export default function Select({
   }
   function pick(o) { onChange?.(o.value); close() }
 
+  const trimmedQuery = query.trim()
+  const exactExists = options.some((o) => String(o.label).toLowerCase() === trimmedQuery.toLowerCase())
+  const showCreate = canCreate && trimmedQuery && !exactExists
+
+  async function doCreate() {
+    if (!showCreate || creating) return
+    setCreating(true)
+    try { await onCreate(trimmedQuery) } finally { setCreating(false); close() }
+  }
+
   function onKeyDown(e) {
     if (!open) {
       if (['Enter', 'ArrowDown', ' '].includes(e.key)) { e.preventDefault(); openPanel() }
@@ -87,7 +101,11 @@ export default function Select({
     if (e.key === 'Escape') { e.preventDefault(); close() }
     else if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(filtered.length - 1, a + 1)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(0, a - 1)) }
-    else if (e.key === 'Enter') { e.preventDefault(); if (filtered[active]) pick(filtered[active]) }
+    else if (e.key === 'Enter') {
+      e.preventDefault()
+      if (filtered[active]) pick(filtered[active])
+      else if (showCreate) doCreate()
+    }
   }
 
   return (
@@ -116,7 +134,7 @@ export default function Select({
                 value={query}
                 onChange={(e) => { setQuery(e.target.value); setActive(0) }}
                 onKeyDown={onKeyDown}
-                placeholder="Cari…"
+                placeholder={canCreate ? 'Cari atau ketik nama baru…' : 'Cari…'}
                 className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-100"
               />
             </div>
@@ -127,7 +145,16 @@ export default function Select({
                 <button type="button" onClick={() => pick({ value: '' })} className="w-full text-left px-3 py-1.5 text-slate-400 hover:bg-slate-50">{placeholder}</button>
               </li>
             )}
-            {filtered.length === 0 && <li className="px-3 py-3 text-slate-400 text-center">Tidak ada hasil.</li>}
+            {showCreate && (
+              <li>
+                <button type="button" onClick={doCreate} disabled={creating}
+                  className="w-full text-left px-3 py-1.5 flex items-center gap-2 text-brand-700 hover:bg-brand-50 font-medium disabled:opacity-60">
+                  <span className="text-base leading-none">＋</span>
+                  <span className="break-words">{creating ? 'Menambah…' : <>{createLabel} “{trimmedQuery}”</>}</span>
+                </button>
+              </li>
+            )}
+            {filtered.length === 0 && !showCreate && <li className="px-3 py-3 text-slate-400 text-center">Tidak ada hasil.</li>}
             {filtered.map((o, i) => {
               const isSel = String(o.value) === String(value)
               return (

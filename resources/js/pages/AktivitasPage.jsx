@@ -15,6 +15,15 @@ import ActionGroup from '../components/ActionGroup'
 import PeriodFilter from '../components/PeriodFilter'
 import CheckList from '../components/CheckList'
 
+function FilterChip({ children, onRemove }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 text-brand-700 border border-brand-200 px-2.5 py-1 text-xs">
+      {children}
+      <button type="button" onClick={onRemove} className="text-brand-400 hover:text-brand-700 leading-none" aria-label="Hapus filter ini">✕</button>
+    </span>
+  )
+}
+
 export default function AktivitasPage() {
   const user = getStoredUser()
   const today = new Date().toISOString().slice(0, 10)
@@ -30,6 +39,8 @@ export default function AktivitasPage() {
   const [subIds, setSubIds] = useSessionState('aktivitas.f.sub', [])
   const [page, setPage] = useState(1)
   const [perPage, setPerPage] = useSessionState('aktivitas.f.perPage', 50)
+  // Dipakai untuk me-reset PeriodFilter ke default (remount via key).
+  const [periodKey, setPeriodKey] = useState(0)
 
   // Impor/ekspor Excel
   const [showExport, setShowExport] = useState(false)
@@ -142,6 +153,23 @@ export default function AktivitasPage() {
     } finally { setBusy(false) }
   }
 
+  // ---- Ringkasan filter aktif (chip) & reset --------------------------------
+  const periodActive = !(period.qDate === today && !period.qFrom && !period.qTo)
+  const periodLabel = period.qDate ? `Tanggal: ${period.qDate}` : `Periode: ${period.qFrom} – ${period.qTo}`
+  const bidangName = (id) => bidangs.find((b) => b.id === +id)?.name || `#${id}`
+  const subName = (id) => (id === 'none' ? 'Tanpa Sub Bidang' : (subBidangs.find((s) => s.id === +id)?.name || `#${id}`))
+  const catName = categories.find((c) => c.id === +categoryId)?.name || categoryId
+  const hasFilter = periodActive || !!search || !!categoryId || bidangIds.length > 0 || subIds.length > 0
+
+  function resetPeriod() {
+    try { sessionStorage.removeItem('aktivitas.f.period') } catch { /* abaikan */ }
+    setPeriodKey((k) => k + 1) // remount PeriodFilter → kembali ke default (harian, hari ini)
+  }
+  function clearFilters() {
+    setSearch(''); setCategoryId(''); setBidangIds([]); setSubIds([]); setPage(1)
+    resetPeriod()
+  }
+
   // Group by date for cleaner display
   const groups = list.reduce((acc, it) => {
     const d = (it.report?.report_date || '').slice(0, 10)
@@ -183,6 +211,7 @@ export default function AktivitasPage() {
       </div>
 
       <PeriodFilter
+        key={periodKey}
         storageKey="aktivitas.f.period"
         onChange={(p) => { setPeriod(p); setPage(1) }}
         extra={(
@@ -229,6 +258,22 @@ export default function AktivitasPage() {
           </>
         )}
       />
+
+      {hasFilter && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-slate-500">Filter aktif:</span>
+          {periodActive && <FilterChip onRemove={resetPeriod}>{periodLabel}</FilterChip>}
+          {bidangIds.map((id) => (
+            <FilterChip key={`b-${id}`} onRemove={() => { setBidangIds(bidangIds.filter((x) => x !== id)); setPage(1) }}>Unit: {bidangName(id)}</FilterChip>
+          ))}
+          {subIds.map((id) => (
+            <FilterChip key={`s-${id}`} onRemove={() => { setSubIds(subIds.filter((x) => x !== id)); setPage(1) }}>Sub: {subName(id)}</FilterChip>
+          ))}
+          {!!categoryId && <FilterChip onRemove={() => { setCategoryId(''); setPage(1) }}>Kategori: {catName}</FilterChip>}
+          {!!search && <FilterChip onRemove={() => { setSearch(''); setPage(1) }}>Cari: “{search}”</FilterChip>}
+          <button type="button" className="btn-ghost btn-sm text-red-600 ml-auto" onClick={clearFilters}>✕ Hapus semua filter</button>
+        </div>
+      )}
 
       {loading && (
         <div className="space-y-3">
