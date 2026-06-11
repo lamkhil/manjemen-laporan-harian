@@ -4,10 +4,12 @@ import { api } from '../api/client'
 import { getStoredUser } from '../api/auth'
 import { downloadFile } from '../api/download'
 import { useCachedData } from '../lib/useCachedData'
+import { useSessionState } from '../lib/useSessionState'
 import { clearCache } from '../lib/cache'
 import { notify } from '../lib/toast'
 import Skeleton from '../components/Skeleton'
 import Select from '../components/Select'
+import MultiSelect from '../components/MultiSelect'
 import Modal from '../components/Modal'
 import ActionGroup from '../components/ActionGroup'
 import PeriodFilter from '../components/PeriodFilter'
@@ -21,10 +23,13 @@ export default function AktivitasPage() {
   // Filter periode (lewat komponen PeriodFilter).
   const [period, setPeriod] = useState({ qDate: today, qFrom: null, qTo: null, rekapFrom: today, rekapTo: today })
   const { qDate, qFrom, qTo, rekapFrom, rekapTo } = period
-  const [search, setSearch] = useState('')
-  const [categoryId, setCategoryId] = useState('')
+  // Filter dipertahankan antar-navigasi (mis. buka detail lalu Kembali) via sessionStorage.
+  const [search, setSearch] = useSessionState('aktivitas.f.search', '')
+  const [categoryId, setCategoryId] = useSessionState('aktivitas.f.category', '')
+  const [bidangIds, setBidangIds] = useSessionState('aktivitas.f.bidang', [])
+  const [subIds, setSubIds] = useSessionState('aktivitas.f.sub', [])
   const [page, setPage] = useState(1)
-  const [perPage, setPerPage] = useState(50)
+  const [perPage, setPerPage] = useSessionState('aktivitas.f.perPage', 50)
 
   // Impor/ekspor Excel
   const [showExport, setShowExport] = useState(false)
@@ -50,7 +55,7 @@ export default function AktivitasPage() {
 
   // Daftar aktivitas — stale-while-revalidate per kombinasi filter & halaman.
   const { data, loading, refreshing, refetch } = useCachedData(
-    `aktivitas:list:${qDate || ''}:${qFrom || ''}:${qTo || ''}:${search}:${categoryId}:${perPage}:${page}:${user?.role || ''}`,
+    `aktivitas:list:${qDate || ''}:${qFrom || ''}:${qTo || ''}:${search}:${categoryId}:${bidangIds.join(',')}:${subIds.join(',')}:${perPage}:${page}:${user?.role || ''}`,
     () => {
       const params = { per_page: perPage, page }
       if (qDate) params.date = qDate
@@ -58,6 +63,8 @@ export default function AktivitasPage() {
       if (qTo) params.to = qTo
       if (search) params.search = search
       if (categoryId) params.category_id = categoryId
+      if (bidangIds.length) params.bidang_id = bidangIds
+      if (subIds.length) params.sub_bidang_id = subIds
       if (isAdmin) params.all = 1
       return api.get('/aktivitas', { params }).then((r) => r.data)
     },
@@ -176,9 +183,39 @@ export default function AktivitasPage() {
       </div>
 
       <PeriodFilter
+        storageKey="aktivitas.f.period"
         onChange={(p) => { setPeriod(p); setPage(1) }}
         extra={(
           <>
+            {isAdmin && (
+              <>
+                <div>
+                  <label className="label">Unit / Bidang</label>
+                  <MultiSelect values={bidangIds} placeholder="Semua unit"
+                    options={bidangs.map(b => ({ value: b.id, label: b.name }))}
+                    onChange={(v) => {
+                      setBidangIds(v)
+                      // Buang sub-bidang yang tak lagi sesuai unit terpilih ('none' selalu dipertahankan).
+                      if (v.length) setSubIds((prev) => prev.filter((id) => {
+                        if (id === 'none') return true
+                        const s = subBidangs.find((x) => x.id === id)
+                        return s && v.some((b) => +b === s.bidang_id)
+                      }))
+                      setPage(1)
+                    }} />
+                </div>
+                <div>
+                  <label className="label">Sub Bidang</label>
+                  <MultiSelect values={subIds} placeholder="Semua sub bidang"
+                    options={[
+                      { value: 'none', label: '(Tanpa Sub Bidang)' },
+                      ...(bidangIds.length ? subBidangs.filter(s => bidangIds.some(b => +b === s.bidang_id)) : subBidangs)
+                        .map(s => ({ value: s.id, label: s.name })),
+                    ]}
+                    onChange={(v) => { setSubIds(v); setPage(1) }} />
+                </div>
+              </>
+            )}
             <div>
               <label className="label">Kategori</label>
               <Select value={categoryId} placeholder="Semua" clearable

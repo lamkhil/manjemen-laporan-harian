@@ -13,20 +13,28 @@ const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 
  * Props:
  *  - onChange(period)
  *  - extra: node tambahan yang diletakkan di grid (mis. Kategori & Cari)
+ *  - storageKey: bila diisi, pilihan periode dipertahankan di sessionStorage
+ *    (mis. agar tidak hilang saat buka detail lalu Kembali)
  */
-export default function PeriodFilter({ onChange, extra }) {
+export default function PeriodFilter({ onChange, extra, storageKey }) {
   const curYear = new Date().getFullYear()
   const years = [curYear, curYear - 1, curYear - 2]
   const [w0y, w0w] = currentWeekString().split('-W')
 
-  const [mode, setMode] = useState('harian')
-  const [date, setDate] = useState(today)
-  const [weekYear, setWeekYear] = useState(+w0y)
-  const [weekNo, setWeekNo] = useState(+w0w)
-  const [monthYear, setMonthYear] = useState(curYear)
-  const [monthNo, setMonthNo] = useState(new Date().getMonth() + 1)
-  const [rangeFrom, setRangeFrom] = useState(today.slice(0, 8) + '01')
-  const [rangeTo, setRangeTo] = useState(today)
+  // Pulihkan pilihan tersimpan (bila ada) agar kontrol periode tidak ter-reset.
+  const saved = (() => {
+    if (!storageKey) return null
+    try { const raw = sessionStorage.getItem(storageKey); return raw ? JSON.parse(raw) : null } catch { return null }
+  })()
+
+  const [mode, setMode] = useState(saved?.mode ?? 'harian')
+  const [date, setDate] = useState(saved?.date ?? today)
+  const [weekYear, setWeekYear] = useState(saved?.weekYear ?? +w0y)
+  const [weekNo, setWeekNo] = useState(saved?.weekNo ?? +w0w)
+  const [monthYear, setMonthYear] = useState(saved?.monthYear ?? curYear)
+  const [monthNo, setMonthNo] = useState(saved?.monthNo ?? new Date().getMonth() + 1)
+  const [rangeFrom, setRangeFrom] = useState(saved?.rangeFrom ?? today.slice(0, 8) + '01')
+  const [rangeTo, setRangeTo] = useState(saved?.rangeTo ?? today)
   const minDate = oneYearAgo()
 
   const week = `${weekYear}-W${String(weekNo).padStart(2, '0')}`
@@ -42,6 +50,11 @@ export default function PeriodFilter({ onChange, extra }) {
 
   useEffect(() => {
     onChange?.({ qDate, qFrom, qTo, rekapFrom, rekapTo })
+    if (storageKey) {
+      try {
+        sessionStorage.setItem(storageKey, JSON.stringify({ mode, date, weekYear, weekNo, monthYear, monthNo, rangeFrom, rangeTo }))
+      } catch { /* abaikan */ }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, date, week, month, rangeFrom, rangeTo])
 

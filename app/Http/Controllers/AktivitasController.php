@@ -31,7 +31,15 @@ class AktivitasController extends Controller
             ->orderByDesc(Report::select('report_date')->whereColumn('reports.id', 'report_items.report_id'))
             ->orderByDesc('report_items.id');
 
-        $q->whereHas('report', function ($w) use ($request, $user) {
+        // Filter unit/bidang & sub-bidang mendukung pilihan tunggal atau banyak (array).
+        $bidangIds = array_filter((array) $request->input('bidang_id', []));
+
+        // Sub-bidang: nilai 'none' berarti "tanpa sub bidang" (sub_bidang_id NULL).
+        $rawSubIds = array_filter((array) $request->input('sub_bidang_id', []), fn ($v) => $v !== '' && $v !== null);
+        $wantNullSub = in_array('none', array_map('strval', $rawSubIds), true);
+        $subBidangIds = array_values(array_filter($rawSubIds, fn ($v) => is_numeric($v)));
+
+        $q->whereHas('report', function ($w) use ($request, $user, $bidangIds) {
             if (! $user->isAdmin() && ! $request->boolean('all')) {
                 $w->where('user_id', $user->id);
             }
@@ -44,11 +52,21 @@ class AktivitasController extends Controller
             if ($date = $request->date('date')) {
                 $w->whereDate('report_date', $date);
             }
-            if ($bid = $request->integer('bidang_id')) {
-                $w->where('bidang_id', $bid);
+            if ($bidangIds) {
+                $w->whereIn('bidang_id', $bidangIds);
             }
         });
 
+        if ($subBidangIds || $wantNullSub) {
+            $q->where(function ($w) use ($subBidangIds, $wantNullSub) {
+                if ($subBidangIds) {
+                    $w->orWhereIn('sub_bidang_id', $subBidangIds);
+                }
+                if ($wantNullSub) {
+                    $w->orWhereNull('sub_bidang_id');
+                }
+            });
+        }
         if ($catId = $request->integer('category_id')) {
             $q->where('category_id', $catId);
         }

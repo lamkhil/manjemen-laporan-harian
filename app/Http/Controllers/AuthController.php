@@ -15,10 +15,11 @@ class AuthController extends Controller
     /**
      * Konfigurasi publik untuk frontend (mis. site key captcha).
      */
-    public function config(): JsonResponse
+    public function config(Request $request): JsonResponse
     {
         return response()->json([
-            'turnstile_site_key' => config('services.turnstile.site_key'),
+            // Sembunyikan captcha saat diakses dari localhost (pengembangan).
+            'turnstile_site_key' => $this->isLocalRequest($request) ? null : config('services.turnstile.site_key'),
         ]);
     }
 
@@ -106,7 +107,7 @@ class AuthController extends Controller
     protected function verifyTurnstile(Request $request): void
     {
         $secret = config('services.turnstile.secret_key');
-        if (! $secret) {
+        if (! $secret || $this->isLocalRequest($request)) {
             return;
         }
 
@@ -128,5 +129,13 @@ class AuthController extends Controller
                 'captcha' => ['Verifikasi captcha gagal. Silakan coba lagi.'],
             ]);
         }
+    }
+
+    /**
+     * Apakah request berasal dari localhost (mis. sedang pengembangan)?
+     */
+    protected function isLocalRequest(Request $request): bool
+    {
+        return in_array($request->getHost(), ['localhost', '127.0.0.1', '::1'], true);
     }
 }

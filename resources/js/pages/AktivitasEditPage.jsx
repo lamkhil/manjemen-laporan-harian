@@ -191,6 +191,8 @@ export default function AktivitasEditPage() {
   const subBidangOptions = subBidangs.filter(s => !formBidangId || s.bidang_id === formBidangId)
   const lockSubBidang = !!me?.default_sub_bidang_id
   const lockBidang = !!me?.bidang_id || lockSubBidang // sub-bidang terkunci ⇒ bidang ikut terkunci
+  // Sub bidang wajib bila unit terpilih punya sub-bidang.
+  const subBidangRequired = !!formBidangId && subBidangOptions.length > 0
 
   // Loket mengikuti unit terpilih:
   // - Sub Bidang dipilih → loket milik sub itu.
@@ -258,6 +260,8 @@ export default function AktivitasEditPage() {
     e?.preventDefault()
     setError('')
     if (!form.bidang_id) { setError('Unit / Bidang wajib dipilih.'); return }
+    if (subBidangRequired && !form.sub_bidang_id) { setError('Sub Bidang wajib dipilih.'); return }
+    if (isService && subBidangHasLokets && !form.loket_id) { setError('Loket wajib dipilih.'); return }
     if (!form.category_id) { setError('Kategori wajib dipilih.'); return }
     setSaving(true)
     setBusyMsg('Menyimpan aktivitas…')
@@ -330,9 +334,9 @@ return (
               onChange={(v) => setForm({ ...form, bidang_id: v, sub_bidang_id: '', loket_id: '', location: '', jenis_layanan_id: '' })} />
           </div>
           <div>
-            <label className="label">Sub Bidang<Opt /></label>
+            <label className="label">Sub Bidang{subBidangRequired ? <Req /> : <Opt />}</label>
             <Select value={form.sub_bidang_id || ''} disabled={lockSubBidang || !form.bidang_id}
-              placeholder="— Tidak ada —" clearable
+              placeholder={subBidangOptions.length ? '— Pilih —' : '— Tidak ada —'} clearable={!subBidangRequired}
               options={subBidangOptions.map(s => ({ value: s.id, label: s.name }))}
               onChange={(v) => setForm({ ...form, sub_bidang_id: v, loket_id: '', location: '', jenis_layanan_id: '' })} />
           </div>
@@ -419,8 +423,8 @@ return (
             </div>
             {subBidangHasLokets ? (
               <div>
-                <label className="label">Loket<Opt /></label>
-                <Select value={form.loket_id || ''} placeholder="— Pilih —" clearable
+                <label className="label">Loket<Req /></label>
+                <Select value={form.loket_id || ''} placeholder="— Pilih —"
                   options={availableLokets.map(l => ({ value: l.id, label: l.sub_bidang && !subId ? `${l.name} · ${l.sub_bidang.name}` : l.name }))}
                   onChange={(v) => {
                     const lk = availableLokets.find(l => l.id === +v)
@@ -444,6 +448,11 @@ return (
             <div>
               <label className="label">Nama Pemohon<Opt /></label>
               <input className="input" value={form.applicant_name} onChange={(e) => setForm({ ...form, applicant_name: e.target.value })} />
+            </div>
+            <div>
+              <label className="label">Jumlah Pemohon<Opt /></label>
+              <input type="number" min="1" className="input" value={form.jumlah}
+                onChange={(e) => setForm({ ...form, jumlah: Math.max(1, +e.target.value || 1) })} />
             </div>
             <div>
               <label className="label">Jenis Kelamin<Opt /></label>
