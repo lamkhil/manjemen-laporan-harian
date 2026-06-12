@@ -14,6 +14,12 @@ const SubBidangDetailPage = lazy(() => import('./pages/SubBidangDetailPage'))
 const UsersPage = lazy(() => import('./pages/UsersPage'))
 const AktivitasPage = lazy(() => import('./pages/AktivitasPage'))
 const RekapPage = lazy(() => import('./pages/RekapPage'))
+const VerifikasiTeknisPage = lazy(() => import('./pages/VerifikasiTeknisPage'))
+const KehadiranPemohonPage = lazy(() => import('./pages/KehadiranPemohonPage'))
+const PengunjungSppPage = lazy(() => import('./pages/PengunjungSppPage'))
+const PengunjungOnlinePage = lazy(() => import('./pages/PengunjungOnlinePage'))
+const KlinikInvestasiPage = lazy(() => import('./pages/KlinikInvestasiPage'))
+const PenanamanModalPage = lazy(() => import('./pages/PenanamanModalPage'))
 const AktivitasEditPage = lazy(() => import('./pages/AktivitasEditPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 const DocsPage = lazy(() => import('./pages/DocsPage'))
@@ -68,6 +74,12 @@ export default function App() {
         <Route path="/sub-bidangs/:id" element={<ManageRoute><SubBidangDetailPage /></ManageRoute>} />
         <Route path="/aktivitas" element={<AktivitasPage />} />
         <Route path="/rekap" element={<RekapPage />} />
+        <Route path="/verifikasi-teknis" element={<VerifikasiTeknisPage />} />
+        <Route path="/kehadiran-pemohon" element={<KehadiranPemohonPage />} />
+        <Route path="/pengunjung-spp" element={<PengunjungSppPage />} />
+        <Route path="/pengunjung-online" element={<PengunjungOnlinePage />} />
+        <Route path="/klinik-investasi" element={<KlinikInvestasiPage />} />
+        <Route path="/penanaman-modal" element={<PenanamanModalPage />} />
         <Route path="/aktivitas/new" element={<AktivitasEditPage />} />
         <Route path="/aktivitas/:id" element={<AktivitasEditPage />} />
         <Route path="/profile" element={<ProfilePage />} />

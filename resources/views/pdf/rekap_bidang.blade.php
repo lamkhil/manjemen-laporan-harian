@@ -54,17 +54,17 @@
   </div>
   @endif
 
+  @if(count($by_loket) > 0)
   <div class="section">
     <h3>Rekap Per Loket</h3>
-    @forelse($by_loket as $name => $count)
+    @foreach($by_loket as $name => $count)
       <div class="kv-row">
         <div class="kv-key">{{ $name }}</div>
         <div class="kv-val">{{ $count }}</div>
       </div>
-    @empty
-      <div class="muted">Tidak ada data loket.</div>
-    @endforelse
+    @endforeach
   </div>
+  @endif
 
   <div class="section">
     <h3>Rekap Per Jenis Layanan / Keperluan</h3>

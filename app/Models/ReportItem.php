@@ -75,4 +75,24 @@ class ReportItem extends Model
     {
         return $this->hasMany(ReportItemPhoto::class)->orderBy('sort_order');
     }
+
+    /**
+     * Batasi item ke yang boleh dilihat user.
+     * Admin: semua. User dengan sub-bidang: seluruh item sub-bidangnya.
+     * User bidang (tanpa sub-bidang): seluruh item unitnya. Selain itu: miliknya.
+     */
+    public function scopeVisibleTo($query, ?User $user)
+    {
+        if (! $user || $user->isAdmin()) {
+            return $query;
+        }
+        if ($user->default_sub_bidang_id) {
+            return $query->where('report_items.sub_bidang_id', $user->default_sub_bidang_id);
+        }
+        if ($user->bidang_id) {
+            return $query->whereHas('report', fn ($q) => $q->where('bidang_id', $user->bidang_id));
+        }
+
+        return $query->whereHas('report', fn ($q) => $q->where('user_id', $user->id));
+    }
 }

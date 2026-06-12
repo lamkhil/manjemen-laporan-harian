@@ -114,10 +114,13 @@ class AktivitasImportExportController extends Controller
         if ($subIds) {
             $q->whereIn('sub_bidang_id', $subIds);
         }
-        $q->whereHas('report', function ($w) use ($request, $user, $bidIds) {
-            if (! $user->isAdmin()) {
-                $w->where('user_id', $user->id);
-            }
+        // Visibilitas: admin lihat semua; selain itu ter-scope ke unit/sub-bidang user.
+        // Konteks rekap/report dapat melewati pembatasan dengan param `all=1`.
+        if (! $request->boolean('all')) {
+            $q->visibleTo($user);
+        }
+
+        $q->whereHas('report', function ($w) use ($request, $bidIds) {
             if ($from = $request->date('from')) {
                 $w->whereDate('report_date', '>=', $from);
             }
@@ -167,6 +170,24 @@ class AktivitasImportExportController extends Controller
         $stamp = now()->format('Ymd-Hi');
 
         return $this->xlsxResponse(Xlsx::build(['Aktivitas' => $rows]), "aktivitas-{$stamp}.xlsx");
+    }
+
+    /** Ekspor khusus daftar Pelayanan & Pengawasan sub bidang Penanaman Modal. */
+    public function penanamanModalExport(Request $request): Response
+    {
+        $bidangId = Bidang::where('name', 'like', '%Penanaman Modal%')->value('id');
+        $subId = SubBidang::where('name', 'like', '%Penanaman Modal%')
+            ->when($bidangId, fn ($q) => $q->where('bidang_id', $bidangId))
+            ->value('id');
+        $catIds = Category::whereIn('slug', ['pelayanan', 'pengawasan'])->pluck('id')->all();
+
+        $request->merge([
+            'sub_bidang_id' => array_values(array_filter([$subId])),
+            'category_id' => $catIds,
+            'all' => 1, // report lintas unit
+        ]);
+
+        return $this->export($request);
     }
 
     /** Impor aktivitas dari .xlsx / .csv. Tersedia untuk semua pegawai (ter-scope ke dirinya). */

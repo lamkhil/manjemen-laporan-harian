@@ -45,6 +45,25 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('reports-rekap/pdf', [ReportPdfController::class, 'rekapDownload']);
     Route::get('reports-rekap/preview', [ReportPdfController::class, 'rekapPreview']);
+    Route::get('reports-rekap/verifikasi-teknis/pdf', [ReportPdfController::class, 'rekapVerifikasiDownload']);
+    Route::get('reports-rekap/verifikasi-teknis/preview', [ReportPdfController::class, 'rekapVerifikasiPreview']);
+    Route::get('reports-rekap/verifikasi-teknis/data', [ReportPdfController::class, 'rekapVerifikasiData']);
+    Route::get('reports-rekap/kehadiran/data', [ReportPdfController::class, 'rekapKehadiranData']);
+    Route::get('reports-rekap/kehadiran/pdf', [ReportPdfController::class, 'rekapKehadiranDownload']);
+    Route::get('reports-rekap/kehadiran/preview', [ReportPdfController::class, 'rekapKehadiranPreview']);
+    Route::get('reports-rekap/pengunjung-spp/data', [ReportPdfController::class, 'rekapPengunjungSppData']);
+    Route::get('reports-rekap/pengunjung-spp/pdf', [ReportPdfController::class, 'rekapPengunjungSppDownload']);
+    Route::get('reports-rekap/pengunjung-spp/preview', [ReportPdfController::class, 'rekapPengunjungSppPreview']);
+    Route::get('reports-rekap/pengunjung-online/data', [ReportPdfController::class, 'rekapPengunjungOnlineData']);
+    Route::get('reports-rekap/pengunjung-online/pdf', [ReportPdfController::class, 'rekapPengunjungOnlineDownload']);
+    Route::get('reports-rekap/pengunjung-online/preview', [ReportPdfController::class, 'rekapPengunjungOnlinePreview']);
+    Route::get('reports-rekap/klinik-investasi/data', [ReportPdfController::class, 'rekapKlinikInvestasiData']);
+    Route::get('reports-rekap/klinik-investasi/pdf', [ReportPdfController::class, 'rekapKlinikInvestasiDownload']);
+    Route::get('reports-rekap/klinik-investasi/preview', [ReportPdfController::class, 'rekapKlinikInvestasiPreview']);
+    Route::get('reports-rekap/penanaman-modal/data', [ReportPdfController::class, 'rekapPenanamanModalData']);
+    Route::get('reports-rekap/penanaman-modal/export', [AktivitasImportExportController::class, 'penanamanModalExport']);
+    Route::get('reports-rekap/penanaman-modal/pdf', [ReportPdfController::class, 'rekapPenanamanModalDownload']);
+    Route::get('reports-rekap/penanaman-modal/preview', [ReportPdfController::class, 'rekapPenanamanModalPreview']);
     Route::get('reports-rekap/bidang/{bidang}/pdf', [ReportPdfController::class, 'rekapBidangDownload']);
     Route::get('reports-rekap/bidang/{bidang}/preview', [ReportPdfController::class, 'rekapBidangPreview']);
     Route::get('reports-rekap/sub-bidang/{sub_bidang}/pdf', [ReportPdfController::class, 'rekapSubBidangDownload']);

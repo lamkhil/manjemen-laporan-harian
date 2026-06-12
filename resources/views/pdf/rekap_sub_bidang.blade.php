@@ -17,6 +17,9 @@
   .kv-row { display: table; width: 100%; padding: 3px 0; }
   .kv-key { display: table-cell; }
   .kv-val { display: table-cell; text-align: right; font-weight: 700; width: 80px; }
+  .cat-block { margin-bottom: 8px; }
+  .cat-title { font-weight: 700; color: #334155; background: #f1f5f9; padding: 4px 8px; border-radius: 3px; margin-bottom: 2px; }
+  .cat-total { color: #6b7280; font-weight: 400; }
   .total-row { border-top: 2px solid #0c4a6e; margin-top: 6px; padding-top: 6px; font-size: 14px; }
   .total-row .kv-key { color: #0c4a6e; font-weight: 700; }
   .total-row .kv-val { color: #0c4a6e; }
@@ -40,24 +43,29 @@
 
 @if($totals['items'] > 0 || count($by_perizinan) > 0)
   @if($totals['items'] > 0)
+  @if(count($by_loket) > 0)
   <div class="section">
     <h3>Rekap Per Loket</h3>
-    @forelse($by_loket as $name => $count)
+    @foreach($by_loket as $name => $count)
       <div class="kv-row">
         <div class="kv-key">{{ $name }}</div>
         <div class="kv-val">{{ $count }}</div>
       </div>
-    @empty
-      <div class="muted">Tidak ada data loket.</div>
-    @endforelse
+    @endforeach
   </div>
+  @endif
 
   <div class="section">
     <h3>Rekap Per Jenis Layanan / Keperluan</h3>
-    @forelse($by_jenis as $name => $count)
-      <div class="kv-row">
-        <div class="kv-key">{{ $name }}</div>
-        <div class="kv-val">{{ $count }}</div>
+    @forelse($by_kategori as $kategori => $data)
+      <div class="cat-block">
+        <div class="cat-title">{{ $kategori }} <span class="cat-total">({{ $data['total'] }})</span></div>
+        @foreach($data['jenis'] as $name => $count)
+          <div class="kv-row">
+            <div class="kv-key" style="padding-left: 12px;">{{ $name }}</div>
+            <div class="kv-val">{{ $count }}</div>
+          </div>
+        @endforeach
       </div>
     @empty
       <div class="muted">Tidak ada data jenis layanan.</div>

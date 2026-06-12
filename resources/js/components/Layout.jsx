@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate, useLocation, Link } from 'react-router-do
 import { logout, getStoredUser, isAdmin, canManageMaster, roleLabel } from '../api/auth'
 import { ToastHost } from '../lib/toast'
 import { ConfirmHost } from '../lib/confirm'
+import { LoadingHost } from '../lib/loading'
 import NotificationBell from './NotificationBell'
 
 const I = {
@@ -39,7 +40,13 @@ export default function Layout() {
       items: [
         { to: '/dashboard', label: 'Beranda', icon: I.home },
         { to: '/aktivitas', label: 'Aktivitas', icon: I.activity },
-        { to: '/rekap', label: 'Rekap Ringkas', icon: I.chart },
+        { to: '/rekap', label: 'Rekap (Semua)', icon: I.chart },
+        { to: '/kehadiran-pemohon', label: 'Kehadiran Pemohon di MPP', icon: I.users },
+        { to: '/pengunjung-spp', label: 'Pengunjung SPP', icon: I.window },
+        { to: '/pengunjung-online', label: 'Pengunjung Online MPP', icon: I.chart },
+        { to: '/klinik-investasi', label: 'Pengunjung Klinik Investasi', icon: I.tag },
+        { to: '/penanaman-modal', label: 'Penanaman Modal', icon: I.building },
+        { to: '/verifikasi-teknis', label: 'Verifikasi Teknis', icon: I.service },
       ],
     },
     {
@@ -205,6 +212,7 @@ export default function Layout() {
 
       <ToastHost />
       <ConfirmHost />
+      <LoadingHost />
     </div>
   )
 }

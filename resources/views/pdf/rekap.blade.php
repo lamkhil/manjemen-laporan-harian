@@ -70,6 +70,7 @@
     <div class="sub-block">
       <div class="sub-title">{{ $sub['name'] }}</div>
       <div class="sub-date">Tanggal : {{ $period_label }}</div>
+      @if(count($sub['lokets']) > 0)
       <div class="section">
         <h3>Rekap Per Loket</h3>
         @foreach($sub['lokets'] as $lk)
@@ -83,6 +84,7 @@
           <div class="kv-val">{{ $sub['loket_total'] }}</div>
         </div>
       </div>
+      @endif
     </div>
   @endforeach
 @empty

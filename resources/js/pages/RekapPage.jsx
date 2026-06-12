@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import { getStoredUser } from '../api/auth'
 import { downloadFile } from '../api/download'
@@ -8,6 +7,11 @@ import { notify } from '../lib/toast'
 import Skeleton, { StatCardSkeleton } from '../components/Skeleton'
 import ActionGroup from '../components/ActionGroup'
 import PeriodFilter from '../components/PeriodFilter'
+import KehadiranSection from '../components/reports/KehadiranSection'
+import PengunjungSppSection from '../components/reports/PengunjungSppSection'
+import DailyCountSection from '../components/reports/DailyCountSection'
+import PenanamanModalSection from '../components/reports/PenanamanModalSection'
+import VerifikasiTeknisSection from '../components/reports/VerifikasiTeknisSection'
 
 const nf = (v) => Number(v || 0).toLocaleString('id-ID')
 
@@ -68,57 +72,6 @@ function CountTable({ title, label, rows, renderName }) {
   )
 }
 
-// Corong perizinan: berkas masuk → perlu perbaikan → proses → selesai.
-function PerizinanTable({ rows }) {
-  const n = (v) => Number(v) || 0
-  const tot = rows.reduce((a, r) => ({
-    berkas_masuk: a.berkas_masuk + n(r.berkas_masuk),
-    perlu_perbaikan: a.perlu_perbaikan + n(r.perlu_perbaikan),
-    proses: a.proses + n(r.proses),
-    selesai: a.selesai + n(r.selesai),
-  }), { berkas_masuk: 0, perlu_perbaikan: 0, proses: 0, selesai: 0 })
-  return (
-    <div className="card overflow-hidden">
-      <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 font-semibold text-sm">
-        Rekap Proses Verifikasi Teknis (Perizinan)
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm min-w-[560px]">
-          <thead className="bg-slate-50 text-slate-600 text-xs">
-            <tr>
-              <th className="p-2 text-left">Jenis Layanan</th>
-              <th className="p-2 text-center w-28">Berkas Masuk</th>
-              <th className="p-2 text-center w-28">Perlu Perbaikan</th>
-              <th className="p-2 text-center w-24">Proses</th>
-              <th className="p-2 text-center w-24">Selesai</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={i} className="border-t border-slate-100">
-                <td className="p-2 font-medium text-slate-700">{r.name}</td>
-                <td className="p-2 text-center tabular-nums">{n(r.berkas_masuk)}</td>
-                <td className="p-2 text-center text-amber-700 tabular-nums">{n(r.perlu_perbaikan)}</td>
-                <td className="p-2 text-center text-blue-700 tabular-nums">{n(r.proses)}</td>
-                <td className="p-2 text-center text-emerald-700 tabular-nums">{n(r.selesai)}</td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr className="border-t-2 border-slate-200 bg-slate-50 font-semibold">
-              <td className="p-2">Total Keseluruhan</td>
-              <td className="p-2 text-center tabular-nums">{tot.berkas_masuk}</td>
-              <td className="p-2 text-center text-amber-700 tabular-nums">{tot.perlu_perbaikan}</td>
-              <td className="p-2 text-center text-blue-700 tabular-nums">{tot.proses}</td>
-              <td className="p-2 text-center text-emerald-700 tabular-nums">{tot.selesai}</td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-    </div>
-  )
-}
-
 export default function RekapPage() {
   const user = getStoredUser()
   const today = new Date().toISOString().slice(0, 10)
@@ -129,23 +82,12 @@ export default function RekapPage() {
 
   const suffix = from === to ? from : `${from}-sd-${to}`
   const exportRingkas = () => downloadFile(`/reports-rekap/pdf?from=${from}&to=${to}`, `rekap-${suffix}.pdf`).catch((e) => notify(e.message || 'Gagal mengunduh ringkasan.', 'error'))
-  const exportDetail = () => downloadFile(`/aktivitas/export?from=${from}&to=${to}`, `aktivitas-${suffix}.xlsx`).catch((e) => notify(e.message || 'Gagal mengunduh detail.', 'error'))
+  const exportDetail = () => downloadFile(`/aktivitas/export?from=${from}&to=${to}&all=1`, `aktivitas-${suffix}.xlsx`).catch((e) => notify(e.message || 'Gagal mengunduh detail.', 'error'))
 
-  const { data, loading, refreshing } = useCachedData(
+  const { data, loading } = useCachedData(
     `rekap:summary:${from}:${to}:${user?.role || ''}`,
     () => api.get('/stats/summary', { params: { from, to } }).then((r) => r.data),
   )
-
-  const { data: actResp, loading: actLoading } = useCachedData(
-    `rekap:activities:${from}:${to}:${user?.role || ''}`,
-    () => {
-      const params = { per_page: 100, from, to }
-      if (user?.role === 'admin') params.all = 1
-      return api.get('/aktivitas', { params }).then((r) => r.data)
-    },
-  )
-  const activities = actResp?.data || []
-  const totalActivities = actResp?.total || activities.length
 
   const violations = data?.total_violations || 0
   const totalItems = data?.total_items || 0
@@ -155,11 +97,8 @@ export default function RekapPage() {
     <div className="space-y-5">
       <div className="flex flex-col md:flex-row md:items-start gap-3 md:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold">Rekap Ringkas</h1>
-            {refreshing && <span className="text-xs text-slate-400 animate-pulse">memperbarui…</span>}
-          </div>
-          <p className="text-sm text-slate-500">Ringkasan angka dan tabel rekap aktivitas per periode.</p>
+          <h1 className="text-xl font-bold">Rekap</h1>
+          <p className="text-sm text-slate-500">Ringkasan angka dan seluruh laporan per periode dalam satu halaman.</p>
         </div>
         <ActionGroup label="Export" icon="⬇️" items={[
           { label: 'Ringkas (PDF rekap)', icon: '📋', onClick: exportRingkas },
@@ -207,85 +146,29 @@ export default function RekapPage() {
           {(data?.by_sub_bidang?.length > 0) && (
             <CountTable title="Rekap per Sub Bidang" label="Sub Bidang" rows={data.by_sub_bidang} />
           )}
-
-          {(data?.by_perizinan?.length > 0) && <PerizinanTable rows={data.by_perizinan} />}
         </>
       )}
 
-      {/* Tabel rincian aktivitas (tanpa nama pelapor) */}
-      <div className="card overflow-hidden">
-        <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-          <div className="font-semibold text-sm">Rincian Aktivitas</div>
-          <Link to="/aktivitas" className="text-xs text-brand-600">Buka daftar lengkap →</Link>
-        </div>
-        {actLoading && (
-          <div className="p-4 space-y-3">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-3">
-                <Skeleton className="h-4 w-16" />
-                <Skeleton className="h-4 w-12" />
-                <Skeleton className="h-4 flex-1 max-w-[320px]" />
-              </div>
-            ))}
-          </div>
-        )}
-        {!actLoading && activities.length === 0 && (
-          <div className="p-6 text-center text-sm text-slate-500">Belum ada aktivitas pada periode ini.</div>
-        )}
-        {!actLoading && activities.length > 0 && (
-          <>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm min-w-[820px]">
-                <thead className="bg-slate-50 text-slate-600 text-xs">
-                  <tr>
-                    <th className="p-2 text-left w-20">Tanggal</th>
-                    <th className="p-2 text-left w-14">Waktu</th>
-                    <th className="p-2 text-left">Kategori</th>
-                    <th className="p-2 text-left">Jenis Layanan</th>
-                    <th className="p-2 text-left">Pemohon / Catatan</th>
-                    <th className="p-2 text-right w-16">Jumlah</th>
-                    <th className="p-2 text-left w-28">Loket</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {activities.map((it) => {
-                    const isServ = !!it.category?.is_service
-                    const d = (it.report?.report_date || '').slice(0, 10)
-                    return (
-                      <tr key={it.id} className="border-t border-slate-100 align-top">
-                        <td className="p-2 text-slate-600 whitespace-nowrap">{d}</td>
-                        <td className="p-2 text-slate-600 whitespace-nowrap">{(it.time || '').slice(0, 5) || '-'}</td>
-                        <td className="p-2">
-                          <span className="pill" style={{ background: (it.category?.color || '#e2e8f0') + '22', color: it.category?.color || '#475569' }}>
-                            {it.category?.name}
-                          </span>
-                        </td>
-                        <td className="p-2 text-xs text-slate-600">{it.jenis_layanan?.name || '-'}</td>
-                        <td className="p-2 text-xs text-slate-600">
-                          {isServ
-                            ? <div className="font-medium text-slate-700">{it.applicant_name || it.purpose || '-'}{it.gender ? ` (${it.gender})` : ''}</div>
-                            : (it.location && <div className="text-slate-500">📍 {it.location}</div>)}
-                          {it.company && <div className="text-slate-500">{it.company}</div>}
-                          {it.notes && <div className="whitespace-pre-line line-clamp-2 text-slate-500">{it.notes}</div>}
-                          {it.complaint && <div className="text-slate-500"><b>Aduan:</b> {it.complaint}</div>}
-                        </td>
-                        <td className="p-2 text-right tabular-nums">{nf(it.jumlah || 1)}</td>
-                        <td className="p-2 text-xs text-slate-500">{it.loket?.name || '-'}</td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-            {totalActivities > activities.length && (
-              <div className="px-3 py-2 border-t border-slate-100 text-xs text-slate-500">
-                Menampilkan {nf(activities.length)} dari {nf(totalActivities)} aktivitas.{' '}
-                <Link to="/aktivitas" className="text-brand-600">Lihat semua di halaman Aktivitas →</Link>
-              </div>
-            )}
-          </>
-        )}
-      </div>
+      {/* Semua laporan ditumpuk, berbagi satu filter periode di atas */}
+      <div className="pt-2 border-t border-slate-200" />
+      <KehadiranSection from={from} to={to} />
+      <PengunjungSppSection from={from} to={to} />
+      <DailyCountSection
+        from={from} to={to}
+        title="Pengunjung Online MPP" base="/reports-rekap/pengunjung-online"
+        fileBase="pengunjung-online" cacheKey="pengunjung-online"
+        caption="Daftar Jumlah Pengunjung Online MPP"
+        emptyText="Tidak ada data pengunjung online MPP pada periode ini."
+      />
+      <DailyCountSection
+        from={from} to={to}
+        title="Pengunjung Klinik Investasi" base="/reports-rekap/klinik-investasi"
+        fileBase="pengunjung-klinik-investasi" cacheKey="klinik-investasi"
+        caption="Daftar Jumlah Pengunjung Klinik Investasi"
+        emptyText="Tidak ada data pengunjung Klinik Investasi pada periode ini."
+      />
+      <PenanamanModalSection from={from} to={to} />
+      <VerifikasiTeknisSection from={from} to={to} />
     </div>
   )
 }

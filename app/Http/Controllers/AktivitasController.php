@@ -39,10 +39,13 @@ class AktivitasController extends Controller
         $wantNullSub = in_array('none', array_map('strval', $rawSubIds), true);
         $subBidangIds = array_values(array_filter($rawSubIds, fn ($v) => is_numeric($v)));
 
-        $q->whereHas('report', function ($w) use ($request, $user, $bidangIds) {
-            if (! $user->isAdmin() && ! $request->boolean('all')) {
-                $w->where('user_id', $user->id);
-            }
+        // Visibilitas: daftar Aktivitas ter-scope ke unit/sub-bidang user.
+        // Konteks rekap/report (Beranda, Rekap) melewati pembatasan dengan param `all=1`.
+        if (! $request->boolean('all')) {
+            $q->visibleTo($user);
+        }
+
+        $q->whereHas('report', function ($w) use ($request, $bidangIds) {
             if ($from = $request->date('from')) {
                 $w->whereDate('report_date', '>=', $from);
             }
@@ -387,11 +390,25 @@ class AktivitasController extends Controller
 protected function authorizeAccess(Request $request, ReportItem $item, bool $write = false): void
     {
         $user = $request->user();
-        $item->loadMissing('report:id,user_id');
+        $item->loadMissing('report:id,user_id,bidang_id');
         if ($user->isAdmin()) {
             return;
         }
-        abort_unless($item->report?->user_id === $user->id, 403, 'Tidak diizinkan.');
+        // Pemilik selalu boleh (baca & tulis).
+        if ($item->report?->user_id === $user->id) {
+            return;
+        }
+        // Non-pemilik hanya boleh MELIHAT bila item ada di unit/sub-bidangnya.
+        if (! $write) {
+            if ($user->default_sub_bidang_id) {
+                if ((int) $item->sub_bidang_id === (int) $user->default_sub_bidang_id) {
+                    return;
+                }
+            } elseif ($user->bidang_id && (int) $item->report?->bidang_id === (int) $user->bidang_id) {
+                return;
+            }
+        }
+        abort(403, 'Tidak diizinkan.');
     }
 
     protected function titleForBidang(?int $bidangId, string|\DateTimeInterface|null $date = null): string

@@ -39,9 +39,8 @@ class ReportController extends Controller
         if ($userId = $request->integer('user_id')) {
             $q->where('user_id', $userId);
         }
-        if (! $request->user()->isAdmin() && ! $request->boolean('all')) {
-            $q->where('user_id', $request->user()->id);
-        }
+        // Visibilitas: admin lihat semua; selain itu ter-scope ke unit/sub-bidang user.
+        $q->visibleTo($request->user());
 
         $perPage = (int) $request->integer('per_page', 20);
         $perPage = max(1, min($perPage, 100));

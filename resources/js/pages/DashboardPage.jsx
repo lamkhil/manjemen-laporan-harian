@@ -1,8 +1,9 @@
-import { useState, lazy, Suspense } from 'react'
+import { useState, useRef, lazy, Suspense } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import { getStoredUser } from '../api/auth'
 import { downloadFile } from '../api/download'
+import { exportDashboardPdf } from '../lib/exportPdf'
 import { useCachedData } from '../lib/useCachedData'
 import { notify } from '../lib/toast'
 import Skeleton, { StatCardSkeleton, ChartCardSkeleton } from '../components/Skeleton'
@@ -51,7 +52,6 @@ function PerizinanTable({ rows }) {
             <tr>
               <th className="p-2 text-left">Jenis Layanan</th>
               <th className="p-2 text-center w-28">Berkas Masuk</th>
-              <th className="p-2 text-center w-28">Perlu Perbaikan</th>
               <th className="p-2 text-center w-24">Proses</th>
               <th className="p-2 text-center w-24">Selesai</th>
             </tr>
@@ -61,7 +61,6 @@ function PerizinanTable({ rows }) {
               <tr key={i} className="border-t border-slate-100">
                 <td className="p-2 font-medium text-slate-700">{r.name}</td>
                 <td className="p-2 text-center">{n(r.berkas_masuk)}</td>
-                <td className="p-2 text-center text-amber-700">{n(r.perlu_perbaikan)}</td>
                 <td className="p-2 text-center text-blue-700">{n(r.proses)}</td>
                 <td className="p-2 text-center text-emerald-700">{n(r.selesai)}</td>
               </tr>
@@ -71,7 +70,6 @@ function PerizinanTable({ rows }) {
             <tr className="border-t-2 border-slate-200 bg-slate-50 font-semibold">
               <td className="p-2">Total Keseluruhan</td>
               <td className="p-2 text-center">{tot.berkas_masuk}</td>
-              <td className="p-2 text-center text-amber-700">{tot.perlu_perbaikan}</td>
               <td className="p-2 text-center text-blue-700">{tot.proses}</td>
               <td className="p-2 text-center text-emerald-700">{tot.selesai}</td>
             </tr>
@@ -92,8 +90,61 @@ export default function DashboardPage() {
   const to = period.rekapTo
 
   const suffix = from === to ? from : `${from}-sd-${to}`
-  const exportRingkas = () => downloadFile(`/reports-rekap/pdf?from=${from}&to=${to}`, `rekap-${suffix}.pdf`).catch((e) => notify(e.message || 'Gagal mengunduh ringkasan.', 'error'))
-  const exportDetail = () => downloadFile(`/aktivitas/export?from=${from}&to=${to}`, `aktivitas-${suffix}.xlsx`).catch((e) => notify(e.message || 'Gagal mengunduh detail.', 'error'))
+  const periodLabel = from === to ? from : `${from} s.d. ${to}`
+  const chartsRef = useRef(null)
+  const [pdfBusy, setPdfBusy] = useState(false)
+
+  // Ambil seluruh aktivitas bertahap (chunk per 100) agar daftar besar tidak
+  // membebani satu permintaan, lalu digabung di client.
+  const fetchAllActivities = async () => {
+    const out = []
+    let page = 1
+    for (;;) {
+      const params = { per_page: 100, page, from, to, all: 1 }
+      const { data: d } = await api.get('/aktivitas', { params })
+      out.push(...(d.data || []))
+      const last = d.last_page || 1
+      if (page >= last || (d.data || []).length === 0) break
+      page++
+      if (page > 500) break // pengaman
+    }
+    return out
+  }
+
+  const statsPairs = () => [
+    ['Total Laporan', data?.total_reports || 0],
+    ['Total Pemohon', totalItems],
+    ['Total Pelanggaran', violations],
+    ['Persentase Pelanggaran', `${pct}%`],
+    ['Aktivitas Terbanyak', top],
+    ['Periode', periodLabel],
+  ]
+
+  const makePdf = async (withList) => {
+    if (pdfBusy) return
+    if (!data) { notify('Data belum siap, coba lagi sebentar.', 'error'); return }
+    setPdfBusy(true)
+    notify(withList ? 'Menyiapkan PDF detail… (mengambil daftar)' : 'Menyiapkan PDF…', 'info')
+    try {
+      const activities = withList ? await fetchAllActivities() : null
+      await exportDashboardPdf({
+        chartsEl: chartsRef.current,
+        title: 'KINERJA DPMPTSP',
+        periodLabel,
+        stats: statsPairs(),
+        perizinan: data?.by_perizinan || [],
+        activities,
+        filename: `beranda-${withList ? 'detail-' : ''}${suffix}.pdf`,
+      })
+    } catch (e) {
+      notify(e.message || 'Gagal membuat PDF.', 'error')
+    } finally {
+      setPdfBusy(false)
+    }
+  }
+  const exportRingkas = () => makePdf(false)
+  const exportDetailPdf = () => makePdf(true)
+  const exportDetailExcel = () => downloadFile(`/aktivitas/export?from=${from}&to=${to}&all=1`, `aktivitas-${suffix}.xlsx`).catch((e) => notify(e.message || 'Gagal mengunduh detail.', 'error'))
 
   // Stale-while-revalidate: saat kembali ke beranda, data lama tampil seketika
   // sementara data terbaru diambil di latar belakang lalu diperbarui.
@@ -105,8 +156,7 @@ export default function DashboardPage() {
   const { data: actResp, loading: activitiesLoading } = useCachedData(
     `dashboard:activities:${from}:${to}:${user?.role || ''}`,
     () => {
-      const params = { per_page: 30, from, to }
-      if (user?.role === 'admin') params.all = 1
+      const params = { per_page: 30, from, to, all: 1 }
       return api.get('/aktivitas', { params }).then((r) => r.data)
     },
   )
@@ -128,8 +178,9 @@ export default function DashboardPage() {
           <p className="text-sm text-slate-500">Ringkasan Laporan dan Portal Catatan Aktivitas Kinerja.</p>
         </div>
         <ActionGroup label="Export" icon="⬇️" items={[
-          { label: 'Ringkas (PDF rekap)', icon: '📋', onClick: exportRingkas },
-          { label: 'Detail (Excel)', icon: '🧾', onClick: exportDetail },
+          { label: pdfBusy ? 'Menyiapkan PDF…' : 'Ringkas (PDF)', icon: '📋', onClick: exportRingkas },
+          { label: pdfBusy ? 'Menyiapkan PDF…' : 'Detail (PDF, grafik + daftar)', icon: '📄', onClick: exportDetailPdf },
+          { label: 'Detail (Excel)', icon: '🧾', onClick: exportDetailExcel },
         ]} />
       </div>
 
@@ -150,11 +201,13 @@ export default function DashboardPage() {
         )}
       </div>
 
-      {loading
-        ? <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">{Array.from({ length: 4 }).map((_, i) => <ChartCardSkeleton key={i} />)}</div>
-        : <Suspense fallback={<div className="grid grid-cols-1 lg:grid-cols-2 gap-4">{Array.from({ length: 4 }).map((_, i) => <ChartCardSkeleton key={i} />)}</div>}>
-            <DashboardCharts data={data} />
-          </Suspense>}
+      <div ref={chartsRef}>
+        {loading
+          ? <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">{Array.from({ length: 4 }).map((_, i) => <ChartCardSkeleton key={i} />)}</div>
+          : <Suspense fallback={<div className="grid grid-cols-1 lg:grid-cols-2 gap-4">{Array.from({ length: 4 }).map((_, i) => <ChartCardSkeleton key={i} />)}</div>}>
+              <DashboardCharts data={data} />
+            </Suspense>}
+      </div>
 
       {!loading && data?.by_perizinan?.length > 0 && <PerizinanTable rows={data.by_perizinan} />}
 

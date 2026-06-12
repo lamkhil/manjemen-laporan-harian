@@ -13,7 +13,7 @@ class StatsController extends Controller
     {
         $from = $request->date('from');
         $to = $request->date('to');
-        $userScope = ! $request->user()->isAdmin();
+        $user = $request->user();
 
         $reportsQ = Report::query();
         $itemsQ = ReportItem::query();
@@ -26,10 +26,8 @@ class StatsController extends Controller
             $reportsQ->whereDate('report_date', '<=', $to);
             $itemsQ->whereHas('report', fn ($q) => $q->whereDate('report_date', '<=', $to));
         }
-        if ($userScope) {
-            $reportsQ->where('user_id', $request->user()->id);
-            $itemsQ->whereHas('report', fn ($q) => $q->where('user_id', $request->user()->id));
-        }
+        // Statistik/rekap menampilkan data lintas unit untuk semua pengguna.
+        // (Pembatasan per-unit hanya berlaku di daftar Aktivitas.)
 
         // Item perizinan (funnel proses verifikasi teknis) dipisah dari statistik "pemohon".
         $perizinanQ = (clone $itemsQ)->whereHas('category', fn ($q) => $q->where('is_perizinan', true));
