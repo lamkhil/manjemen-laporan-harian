@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { NavLink, Outlet, useNavigate, useLocation, Link } from 'react-router-dom'
 import { logout, getStoredUser, isAdmin, canManageMaster, roleLabel } from '../api/auth'
 import { ToastHost } from '../lib/toast'
+import { ConfirmHost } from '../lib/confirm'
 import NotificationBell from './NotificationBell'
 
 const I = {
@@ -203,6 +204,7 @@ export default function Layout() {
       )}
 
       <ToastHost />
+      <ConfirmHost />
     </div>
   )
 }

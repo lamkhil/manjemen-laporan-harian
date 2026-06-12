@@ -4,6 +4,7 @@ import { getStoredUser } from '../api/auth'
 import { useCachedData } from '../lib/useCachedData'
 import { clearCache } from '../lib/cache'
 import { notify } from '../lib/toast'
+import { confirmDialog } from '../lib/confirm'
 import { TableSkeleton } from '../components/Skeleton'
 import Modal from '../components/Modal'
 import CheckList from '../components/CheckList'
@@ -58,7 +59,7 @@ export default function CategoriesPage() {
   }
 
   async function remove(id) {
-    if (!confirm('Hapus kategori ini?')) return
+    if (!(await confirmDialog({ title: 'Hapus kategori', message: 'Hapus kategori ini?' }))) return
     try { await api.delete(`/categories/${id}`); load(); notify('Kategori dihapus.') }
     catch (err) { notify(err?.response?.data?.message || 'Gagal hapus.', 'error') }
   }

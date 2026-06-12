@@ -4,6 +4,7 @@ import { getStoredUser } from '../api/auth'
 import { useCachedData } from '../lib/useCachedData'
 import { clearCache } from '../lib/cache'
 import { notify } from '../lib/toast'
+import { confirmDialog } from '../lib/confirm'
 import { TableSkeleton } from '../components/Skeleton'
 import Modal from '../components/Modal'
 import Select from '../components/Select'
@@ -78,7 +79,7 @@ export default function JenisLayananPage() {
   }
 
   async function remove(id) {
-    if (!confirm('Hapus jenis layanan ini?')) return
+    if (!(await confirmDialog({ title: 'Hapus jenis layanan', message: 'Hapus jenis layanan ini?' }))) return
     try { await api.delete(`/jenis-layanans/${id}`); load(); notify('Jenis layanan dihapus.') }
     catch (err) { notify(err?.response?.data?.message || 'Gagal hapus.', 'error') }
   }

@@ -7,6 +7,7 @@ import { useCachedData } from '../lib/useCachedData'
 import { useSessionState } from '../lib/useSessionState'
 import { clearCache } from '../lib/cache'
 import { notify } from '../lib/toast'
+import { confirmDialog } from '../lib/confirm'
 import Skeleton from '../components/Skeleton'
 import Select from '../components/Select'
 import MultiSelect from '../components/MultiSelect'
@@ -83,7 +84,7 @@ export default function AktivitasPage() {
   const list = data?.data || []
 
   async function remove(id) {
-    if (!confirm('Hapus aktivitas ini?')) return
+    if (!(await confirmDialog({ title: 'Hapus aktivitas', message: 'Hapus aktivitas ini?' }))) return
     await api.delete(`/aktivitas/${id}`)
     clearCache('aktivitas:list') // semua kombinasi filter jadi stale
     clearCache('dashboard')      // beranda ikut diperbarui saat dikunjungi

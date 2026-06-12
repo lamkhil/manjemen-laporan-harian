@@ -5,6 +5,7 @@ import { getStoredUser } from '../api/auth'
 import { useCachedData } from '../lib/useCachedData'
 import { clearCache } from '../lib/cache'
 import { notify } from '../lib/toast'
+import { confirmDialog } from '../lib/confirm'
 import RelationManager, { pillAktif } from '../components/RelationManager'
 import { catLevelBadge } from './BidangDetailPage'
 import { TableSkeleton } from '../components/Skeleton'
@@ -45,7 +46,7 @@ export default function BidangPage() {
   }
 
   async function remove(id) {
-    if (!confirm('Hapus unit ini? Semua jenis layanan di dalamnya juga akan terhapus.')) return
+    if (!(await confirmDialog({ title: 'Hapus unit', message: 'Hapus unit ini? Semua jenis layanan di dalamnya juga akan terhapus.' }))) return
     try { await api.delete(`/bidangs/${id}`); load(); notify('Unit dihapus.') }
     catch (err) { notify(err?.response?.data?.message || 'Gagal hapus.', 'error') }
   }

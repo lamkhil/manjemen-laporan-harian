@@ -4,6 +4,7 @@ import { getStoredUser, isAdmin as isAdminFn, canManageMaster, roleLabel } from 
 import { downloadFile } from '../api/download'
 import { useCachedData } from '../lib/useCachedData'
 import { notify } from '../lib/toast'
+import { confirmDialog } from '../lib/confirm'
 import { TableSkeleton } from '../components/Skeleton'
 import Select from '../components/Select'
 import Modal from '../components/Modal'
@@ -111,7 +112,7 @@ export default function UsersPage() {
     : lokets
 
   async function remove(id) {
-    if (!confirm('Hapus pengguna ini?')) return
+    if (!(await confirmDialog({ title: 'Hapus pegawai', message: 'Hapus pengguna ini?' }))) return
     try { await api.delete(`/users/${id}`); load(); notify('Pegawai dihapus.') }
     catch (err) { notify(err?.response?.data?.message || 'Gagal hapus.', 'error') }
   }

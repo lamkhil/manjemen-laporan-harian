@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { getStoredUser } from '../api/auth'
 import { notify } from '../lib/toast'
+import { confirmDialog } from '../lib/confirm'
 import Skeleton from '../components/Skeleton'
 import Select from '../components/Select'
 
@@ -245,7 +246,7 @@ export default function AktivitasEditPage() {
 
   // Lampiran sudah tersimpan (mode edit) dihapus langsung di server.
   async function removePhoto(photoId) {
-    if (!confirm('Hapus lampiran ini?')) return
+    if (!(await confirmDialog({ title: 'Hapus lampiran', message: 'Hapus lampiran ini?' }))) return
     await api.delete(`/aktivitas/${id}/photos/${photoId}`)
     loadItem()
   }

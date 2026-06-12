@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { notify } from '../lib/toast'
+import { confirmDialog } from '../lib/confirm'
 import { TableSkeleton } from './Skeleton'
 import Select from './Select'
 import Modal from './Modal'
@@ -95,7 +96,7 @@ export default function RelationManager({
   }
 
   async function remove(row) {
-    if (!confirm(`Hapus ${title}: ${row.name || ''}?`)) return
+    if (!(await confirmDialog({ title: `Hapus ${title}`, message: `Hapus ${title}: ${row.name || ''}?` }))) return
     try { await api.delete(`${endpoint}/${row.id}`); await load(); onChanged?.(); notify(`${title} dihapus.`) }
     catch (err) { notify(err?.response?.data?.message || 'Gagal hapus.', 'error') }
   }
