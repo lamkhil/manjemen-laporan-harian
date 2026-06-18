@@ -14,7 +14,7 @@ const NUM_COLS = [
   { key: 'selesai', label: 'Selesai', cls: 'text-emerald-700' },
 ]
 const STORAGE_KEY = 'vt-cols'
-const DEFAULT_COLS = { berkas_masuk: true, perlu_perbaikan: false, proses: true, selesai: true, keterangan: true }
+const DEFAULT_COLS = { berkas_masuk: true, perlu_perbaikan: false, proses: true, selesai: true, keterangan: false }
 
 function FunnelTable({ caption, rows, cols, isTotal = false }) {
   const showKet = !isTotal && cols.keterangan
@@ -78,7 +78,7 @@ export default function VerifikasiTeknisSection({ from, to }) {
 
   return (
     <section className="space-y-3">
-      <SectionHeader title="Rekap Verifikasi Teknis" subtitle="Perizinan: berkas masuk → proses → selesai." base={BASE} from={from} to={to} fileBase="verifikasi-teknis" refreshing={refreshing} />
+      <SectionHeader title="Rekap Verifikasi Teknis" subtitle="Perizinan: berkas masuk → proses → selesai." base={BASE} from={from} to={to} fileBase="verifikasi-teknis" refreshing={refreshing} cols={cols} />
 
       <div className="card p-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

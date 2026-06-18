@@ -223,6 +223,7 @@ class ReportPdfController extends Controller
         $user = $request->user();
         $from = $request->date('from') ?: Carbon::today();
         $to = $request->date('to') ?: $from;
+        $cols = $request->input('cols', []);
 
         $items = ReportItem::query()
             ->whereHas('category', fn ($q) => $q->where('is_perizinan', true))
@@ -275,6 +276,7 @@ class ReportPdfController extends Controller
             'total_label' => $totalLabel,
             'days' => $days,
             'total_rows' => $this->funnelByLayanan($items),
+            'cols' => $cols,
         ];
     }
 

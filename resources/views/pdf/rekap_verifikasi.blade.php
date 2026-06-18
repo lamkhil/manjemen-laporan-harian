@@ -34,12 +34,12 @@
 @else
   {{-- Rincian per hari --}}
   @foreach($days as $day)
-    @include('pdf._funnel_vt', ['caption' => $day['label'], 'rows' => $day['rows'], 'is_total' => false])
+    @include('pdf._funnel_vt', ['caption' => $day['label'], 'rows' => $day['rows'], 'is_total' => false, 'cols' => $cols])
   @endforeach
 
   {{-- Total seluruh rentang: hanya bila lebih dari satu hari (kalau satu hari, tabel total = duplikat). --}}
   @if($days->count() > 1)
-    @include('pdf._funnel_vt', ['caption' => $total_label, 'rows' => $total_rows, 'is_total' => true])
+    @include('pdf._funnel_vt', ['caption' => $total_label, 'rows' => $total_rows, 'is_total' => true, 'cols' => $cols])
   @endif
 @endif
 

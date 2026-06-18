@@ -6,12 +6,25 @@ export const nf = (v) => Number(v || 0).toLocaleString('id-ID')
 export const n = (v) => Number(v) || 0
 
 /** Header tiap section: judul + tombol Cetak (Pratinjau/Unduh PDF). */
-export function SectionHeader({ title, subtitle, base, from, to, fileBase, refreshing, extra }) {
+// SectionHeader — tambah cols di parameter dan sertakan di URL
+export function SectionHeader({ title, subtitle, base, from, to, fileBase, refreshing, extra, cols }) {
   const suffix = from === to ? from : `${from}-sd-${to}`
-  const preview = () => openPdfPreview(`${base}/preview?from=${from}&to=${to}`)
+
+  const buildParams = () => {
+    const params = new URLSearchParams({ from, to })
+    if (cols) {
+      Object.entries(cols).forEach(([key, val]) => {
+        params.set(`cols[${key}]`, val ? '1' : '0')
+      })
+    }
+    return params.toString()
+  }
+
+  const preview = () => openPdfPreview(`${base}/preview?${buildParams()}`)
     .catch((e) => notify(e.message || 'Gagal memuat pratinjau.', 'error'))
-  const download = () => downloadFile(`${base}/pdf?from=${from}&to=${to}`, `${fileBase}-${suffix}.pdf`)
+  const download = () => downloadFile(`${base}/pdf?${buildParams()}`, `${fileBase}-${suffix}.pdf`)
     .catch((e) => notify(e.message || 'Gagal mengunduh.', 'error'))
+
   return (
     <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:justify-between">
       <div>
