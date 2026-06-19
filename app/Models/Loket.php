@@ -25,8 +25,11 @@ class Loket extends Model
         ];
     }
 
-    public function subBidang(): BelongsTo
+    public function subBidangs()
     {
-        return $this->belongsTo(SubBidang::class);
+        return $this->belongsToMany(
+            SubBidang::class,
+            'loket_sub_bidang'
+        );
     }
 }

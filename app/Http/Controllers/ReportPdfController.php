@@ -57,18 +57,18 @@ class ReportPdfController extends Controller
         $locations = $items->pluck('location')->filter()->unique()->count();
         $isService = (bool) ($report->category?->is_service);
 
-        $bySlug = $items->groupBy(fn ($i) => $i->category?->slug);
+        $bySlug = $items->groupBy(fn($i) => $i->category?->slug);
         $pkl = (int) $bySlug->get('penertiban-pedagang-liar', collect())->sum('jumlah');
         $baliho = (int) $bySlug->get('baliho-banner-liar', collect())->sum('jumlah');
 
-        $byCategory = $items->groupBy(fn ($i) => $i->category?->name ?? '-')
-            ->map(fn ($g) => $g->sum('jumlah'))
+        $byCategory = $items->groupBy(fn($i) => $i->category?->name ?? '-')
+            ->map(fn($g) => $g->sum('jumlah'))
             ->sortDesc();
 
         $top = $byCategory->keys()->first() ?? '-';
 
         $maxCat = $byCategory->values()->max() ?: 1;
-        $catBars = $byCategory->take(8)->map(fn ($count, $name) => [
+        $catBars = $byCategory->take(8)->map(fn($count, $name) => [
             'name' => $name,
             'count' => $count,
             'pct' => max(6, intval($count / $maxCat * 100)),
@@ -77,12 +77,27 @@ class ReportPdfController extends Controller
         $violationPct = $totalItems > 0 ? intval(round($violations / $totalItems * 100)) : 0;
 
         $hari = [
-            'Sunday' => 'Minggu', 'Monday' => 'Senin', 'Tuesday' => 'Selasa',
-            'Wednesday' => 'Rabu', 'Thursday' => 'Kamis', 'Friday' => 'Jumat', 'Saturday' => 'Sabtu',
+            'Sunday' => 'Minggu',
+            'Monday' => 'Senin',
+            'Tuesday' => 'Selasa',
+            'Wednesday' => 'Rabu',
+            'Thursday' => 'Kamis',
+            'Friday' => 'Jumat',
+            'Saturday' => 'Sabtu',
         ];
         $bulan = [
-            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
-            7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+            1 => 'Januari',
+            2 => 'Februari',
+            3 => 'Maret',
+            4 => 'April',
+            5 => 'Mei',
+            6 => 'Juni',
+            7 => 'Juli',
+            8 => 'Agustus',
+            9 => 'September',
+            10 => 'Oktober',
+            11 => 'November',
+            12 => 'Desember',
         ];
         $d = $report->report_date instanceof Carbon ? $report->report_date : Carbon::parse($report->report_date);
         $tanggalLabel = sprintf(
@@ -101,14 +116,14 @@ class ReportPdfController extends Controller
         $male = (int) $items->where('gender', 'L')->sum('jumlah');
         $female = (int) $items->where('gender', 'P')->sum('jumlah');
         $companies = $items->pluck('company')->filter()->unique()->count();
-        $byPurpose = $items->groupBy(fn ($i) => $i->purpose ?: '-')
-            ->map(fn ($g) => $g->sum('jumlah'))
+        $byPurpose = $items->groupBy(fn($i) => $i->purpose ?: '-')
+            ->map(fn($g) => $g->sum('jumlah'))
             ->sortDesc();
-        $byLoket = $items->groupBy(fn ($i) => $i->loket?->name ?: '-')
-            ->map(fn ($g) => $g->sum('jumlah'))
+        $byLoket = $items->groupBy(fn($i) => $i->loket?->name ?: '-')
+            ->map(fn($g) => $g->sum('jumlah'))
             ->sortDesc();
         $maxPurpose = $byPurpose->values()->max() ?: 1;
-        $purposeBars = $byPurpose->take(8)->map(fn ($count, $name) => [
+        $purposeBars = $byPurpose->take(8)->map(fn($count, $name) => [
             'name' => $name,
             'count' => $count,
             'pct' => max(6, intval($count / $maxPurpose * 100)),
@@ -155,16 +170,16 @@ class ReportPdfController extends Controller
     protected function funnelByLayanan($items)
     {
         return $items
-            ->filter(fn ($i) => $i->category?->is_perizinan)
-            ->groupBy(fn ($i) => $i->jenisLayanan?->parent?->name ?: $i->jenisLayanan?->name ?: '— Tanpa Layanan —')
-            ->map(fn ($g, $name) => [
+            ->filter(fn($i) => $i->category?->is_perizinan)
+            ->groupBy(fn($i) => $i->jenisLayanan?->parent?->name ?: $i->jenisLayanan?->name ?: '— Tanpa Layanan —')
+            ->map(fn($g, $name) => [
                 'name' => $name,
                 'berkas_masuk' => (int) $g->sum('berkas_masuk'),
                 'perlu_perbaikan' => (int) $g->sum('perlu_perbaikan'),
                 'proses' => (int) $g->sum('proses'),
                 'selesai' => (int) $g->sum('selesai'),
                 // Keterangan proses (per aktor) diambil dari catatan tiap aktivitas.
-                'keterangan' => $g->pluck('notes')->map(fn ($n) => trim((string) $n))->filter()->unique()->implode('; '),
+                'keterangan' => $g->pluck('notes')->map(fn($n) => trim((string) $n))->filter()->unique()->implode('; '),
             ])
             ->sortByDesc('berkas_masuk')
             ->values();
@@ -226,8 +241,8 @@ class ReportPdfController extends Controller
         $cols = $request->input('cols', []);
 
         $items = ReportItem::query()
-            ->whereHas('category', fn ($q) => $q->where('is_perizinan', true))
-            ->whereHas('report', fn ($q) => $q->whereBetween('report_date', [$from->toDateString(), $to->toDateString()]))
+            ->whereHas('category', fn($q) => $q->where('is_perizinan', true))
+            ->whereHas('report', fn($q) => $q->whereBetween('report_date', [$from->toDateString(), $to->toDateString()]))
             ->with([
                 'report:id,report_date',
                 'category:id,name,is_perizinan',
@@ -237,17 +252,32 @@ class ReportPdfController extends Controller
             ->get();
 
         $hari = [
-            'Sunday' => 'Minggu', 'Monday' => 'Senin', 'Tuesday' => 'Selasa',
-            'Wednesday' => 'Rabu', 'Thursday' => 'Kamis', 'Friday' => 'Jumat', 'Saturday' => 'Sabtu',
+            'Sunday' => 'Minggu',
+            'Monday' => 'Senin',
+            'Tuesday' => 'Selasa',
+            'Wednesday' => 'Rabu',
+            'Thursday' => 'Kamis',
+            'Friday' => 'Jumat',
+            'Saturday' => 'Sabtu',
         ];
         $bulan = [
-            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
-            7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+            1 => 'Januari',
+            2 => 'Februari',
+            3 => 'Maret',
+            4 => 'April',
+            5 => 'Mei',
+            6 => 'Juni',
+            7 => 'Juli',
+            8 => 'Agustus',
+            9 => 'September',
+            10 => 'Oktober',
+            11 => 'November',
+            12 => 'Desember',
         ];
-        $fmt = fn (Carbon $d) => sprintf('%s, %d %s %d', $hari[$d->format('l')] ?? '', $d->day, $bulan[$d->month] ?? '', $d->year);
-        $short = fn (Carbon $d) => sprintf('%d %s %d', $d->day, $bulan[$d->month] ?? '', $d->year);
+        $fmt = fn(Carbon $d) => sprintf('%s, %d %s %d', $hari[$d->format('l')] ?? '', $d->day, $bulan[$d->month] ?? '', $d->year);
+        $short = fn(Carbon $d) => sprintf('%d %s %d', $d->day, $bulan[$d->month] ?? '', $d->year);
 
-        $itemsByDate = $items->groupBy(fn ($i) => $i->report?->report_date instanceof Carbon
+        $itemsByDate = $items->groupBy(fn($i) => $i->report?->report_date instanceof Carbon
             ? $i->report->report_date->toDateString()
             : substr((string) $i->report?->report_date, 0, 10));
 
@@ -316,8 +346,8 @@ class ReportPdfController extends Controller
         $to = $request->date('to') ?: $from;
 
         $items = ReportItem::query()
-            ->whereHas('category', fn ($q) => $q->where('slug', 'kehadiran-pemohon-mpp'))
-            ->whereHas('report', fn ($q) => $q->whereBetween('report_date', [$from->toDateString(), $to->toDateString()]))
+            ->whereHas('category', fn($q) => $q->where('slug', 'kehadiran-pemohon-mpp'))
+            ->whereHas('report', fn($q) => $q->whereBetween('report_date', [$from->toDateString(), $to->toDateString()]))
             ->with([
                 'report:id,report_date',
                 'jenisLayanan:id,name,parent_id,sort_order',
@@ -325,7 +355,7 @@ class ReportPdfController extends Controller
             ])
             ->get();
 
-        $dateOf = fn ($i) => $i->report?->report_date instanceof Carbon
+        $dateOf = fn($i) => $i->report?->report_date instanceof Carbon
             ? $i->report->report_date->toDateString()
             : substr((string) $i->report?->report_date, 0, 10);
 
@@ -333,12 +363,27 @@ class ReportPdfController extends Controller
         $dateKeys = $items->map($dateOf)->filter()->unique()->sort()->values();
 
         $bulan = [
-            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
-            7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+            1 => 'Januari',
+            2 => 'Februari',
+            3 => 'Maret',
+            4 => 'April',
+            5 => 'Mei',
+            6 => 'Juni',
+            7 => 'Juli',
+            8 => 'Agustus',
+            9 => 'September',
+            10 => 'Oktober',
+            11 => 'November',
+            12 => 'Desember',
         ];
         $hariShort = [
-            'Sunday' => 'Min', 'Monday' => 'Sen', 'Tuesday' => 'Sel',
-            'Wednesday' => 'Rab', 'Thursday' => 'Kam', 'Friday' => 'Jum', 'Saturday' => 'Sab',
+            'Sunday' => 'Min',
+            'Monday' => 'Sen',
+            'Tuesday' => 'Sel',
+            'Wednesday' => 'Rab',
+            'Thursday' => 'Kam',
+            'Friday' => 'Jum',
+            'Saturday' => 'Sab',
         ];
 
         $days = $dateKeys->map(function ($ds) use ($hariShort) {
@@ -373,9 +418,9 @@ class ReportPdfController extends Controller
             }
         }
 
-        uasort($groups, fn ($a, $b) => [$a['sort'], $a['name']] <=> [$b['sort'], $b['name']]);
+        uasort($groups, fn($a, $b) => [$a['sort'], $a['name']] <=> [$b['sort'], $b['name']]);
 
-        $cellsFor = fn (array $dayMap) => $days->map(fn ($d) => (int) ($dayMap[$d['date']] ?? 0))->values()->all();
+        $cellsFor = fn(array $dayMap) => $days->map(fn($d) => (int) ($dayMap[$d['date']] ?? 0))->values()->all();
 
         $rows = [];
         $no = 0;
@@ -390,8 +435,8 @@ class ReportPdfController extends Controller
             $grand += $g['total'];
 
             $children = collect($g['children'])
-                ->sortBy(fn ($c) => sprintf('%05d-%s', $c['sort'], $c['name']))
-                ->map(fn ($c) => [
+                ->sortBy(fn($c) => sprintf('%05d-%s', $c['sort'], $c['name']))
+                ->map(fn($c) => [
                     'name' => $c['name'],
                     'cells' => $cellsFor($c['days']),
                     'total' => (int) $c['total'],
@@ -466,92 +511,143 @@ class ReportPdfController extends Controller
      */
     protected function pengunjungSppPayload(Request $request): array
     {
-        $user = $request->user();
         $from = $request->date('from') ?: Carbon::today();
         $to = $request->date('to') ?: $from;
 
         $bulan = [
-            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
-            7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+            1 => 'Januari',
+            2 => 'Februari',
+            3 => 'Maret',
+            4 => 'April',
+            5 => 'Mei',
+            6 => 'Juni',
+            7 => 'Juli',
+            8 => 'Agustus',
+            9 => 'September',
+            10 => 'Oktober',
+            11 => 'November',
+            12 => 'Desember',
         ];
 
-        $sppSubs = SubBidang::where('is_active', true)
+        $sppSubs = SubBidang::with([
+            'lokets' => fn($q) => $q
+                ->where('is_active', true)
+                ->orderBy('sort_order')
+                ->orderBy('name'),
+        ])
+            ->where('is_active', true)
+            ->where('id', '!=', 1) // exclude "Lainnya"
             ->where('name', 'like', 'SPP%')
-            ->orderBy('sort_order')->orderBy('name')
+            ->orderBy('sort_order')
+            ->orderBy('name')
             ->get(['id', 'name', 'sort_order']);
-        $sppIds = $sppSubs->pluck('id');
 
-        // Master loket per lokasi SPP (selalu ditampilkan walau 0).
-        $loketsBySub = Loket::where('is_active', true)
-            ->whereIn('sub_bidang_id', $sppIds)
-            ->orderBy('sort_order')->orderBy('name')
-            ->get(['id', 'name', 'sub_bidang_id', 'sort_order'])
-            ->groupBy('sub_bidang_id');
+        $sppIds = $sppSubs->pluck('id');
 
         $items = ReportItem::query()
             ->whereIn('sub_bidang_id', $sppIds)
             ->whereNotNull('loket_id')
-            ->whereHas('report', fn ($q) => $q->whereBetween('report_date', [$from->toDateString(), $to->toDateString()]))
-            ->with(['report:id,report_date', 'loket:id,name,sub_bidang_id'])
+            ->whereHas('report', function ($q) use ($from, $to) {
+                $q->whereBetween('report_date', [
+                    $from->toDateString(),
+                    $to->toDateString(),
+                ]);
+            })
+            ->with([
+                'report:id,report_date',
+                'loket:id,name',
+            ])
             ->get();
 
-        $dateOf = fn ($i) => $i->report?->report_date instanceof Carbon
+        $dateOf = fn($i) => $i->report?->report_date instanceof Carbon
             ? $i->report->report_date->toDateString()
             : substr((string) $i->report?->report_date, 0, 10);
 
-        // Kolom = seluruh hari pada rentang (label penuh, mis. "1 Juni 2026").
         $days = collect();
         $cursor = $from->copy();
+
         while ($cursor->lte($to)) {
             $days->push([
                 'date' => $cursor->toDateString(),
-                'label' => sprintf('%d %s %d', $cursor->day, $bulan[$cursor->month] ?? $cursor->format('F'), $cursor->year),
+                'label' => sprintf(
+                    '%d %s %d',
+                    $cursor->day,
+                    $bulan[$cursor->month] ?? $cursor->format('F'),
+                    $cursor->year
+                ),
             ]);
+
             $cursor->addDay();
         }
 
-        $cellsFor = fn (array $dayMap) => $days->map(fn ($d) => (int) ($dayMap[$d['date']] ?? 0))->values()->all();
-        $dayMapFor = function ($g) use ($dateOf) {
-            $m = [];
-            foreach ($g as $it) {
-                $m[$dateOf($it)] = ($m[$dateOf($it)] ?? 0) + (int) $it->jumlah;
+        $cellsFor = fn(array $dayMap) => $days
+            ->map(fn($d) => (int) ($dayMap[$d['date']] ?? 0))
+            ->values()
+            ->all();
+
+        $dayMapFor = function ($group) use ($dateOf) {
+            $map = [];
+
+            foreach ($group as $item) {
+                $date = $dateOf($item);
+
+                $map[$date] = ($map[$date] ?? 0) + (int) $item->jumlah;
             }
-            return $m;
+
+            return $map;
         };
 
         $itemsBySub = $items->groupBy('sub_bidang_id');
 
         $locations = [];
+
         foreach ($sppSubs as $sub) {
             $subItems = $itemsBySub->get($sub->id, collect());
-            // Lewati lokasi tanpa pengunjung sama sekali pada periode ini.
+
             if ($subItems->isEmpty()) {
                 continue;
             }
+
             $byLoket = $subItems->groupBy('loket_id');
-            $masterLokets = $loketsBySub->get($sub->id, collect());
+            $masterLokets = $sub->lokets;
 
             $rows = collect();
             $seen = [];
             $no = 0;
-            foreach ($masterLokets as $lk) {
+
+            foreach ($masterLokets as $loket) {
                 $no++;
-                $g = $byLoket->get($lk->id, collect());
-                $rows->push(['no' => $no, 'name' => $lk->name, 'cells' => $cellsFor($dayMapFor($g)), 'total' => (int) $g->sum('jumlah')]);
-                $seen[$lk->id] = true;
+
+                $group = $byLoket->get($loket->id, collect());
+
+                $rows->push([
+                    'no' => $no,
+                    'name' => $loket->name,
+                    'cells' => $cellsFor($dayMapFor($group)),
+                    'total' => (int) $group->sum('jumlah'),
+                ]);
+
+                $seen[$loket->id] = true;
             }
-            // Loket yang ada datanya tapi tidak terdaftar di master.
-            foreach ($byLoket as $lid => $g) {
-                if ($lid && ! isset($seen[$lid])) {
+
+            foreach ($byLoket as $loketId => $group) {
+                if ($loketId && !isset($seen[$loketId])) {
                     $no++;
-                    $rows->push(['no' => $no, 'name' => $g->first()->loket?->name ?: 'Loket', 'cells' => $cellsFor($dayMapFor($g)), 'total' => (int) $g->sum('jumlah')]);
+
+                    $rows->push([
+                        'no' => $no,
+                        'name' => $group->first()->loket?->name ?? 'Loket',
+                        'cells' => $cellsFor($dayMapFor($group)),
+                        'total' => (int) $group->sum('jumlah'),
+                    ]);
                 }
             }
 
             $colTotals = array_fill(0, $days->count(), 0);
-            foreach ($rows as $r) {
-                foreach ($r['cells'] as $idx => $v) {
-                    $colTotals[$idx] += $v;
+
+            foreach ($rows as $row) {
+                foreach ($row['cells'] as $idx => $value) {
+                    $colTotals[$idx] += $value;
                 }
             }
 
@@ -563,20 +659,56 @@ class ReportPdfController extends Controller
             ];
         }
 
-        $sameMonth = $from->month === $to->month && $from->year === $to->year;
+        $sameMonth = $from->month === $to->month
+            && $from->year === $to->year;
+
         $weekOfMonth = (int) ceil($from->day / 7);
+
         $bulanFrom = $bulan[$from->month] ?? $from->format('F');
         $bulanTo = $bulan[$to->month] ?? $to->format('F');
+
         if ($from->equalTo($to)) {
-            $periodLabel = sprintf('%d %s %d', $from->day, $bulanFrom, $from->year);
+            $periodLabel = sprintf(
+                '%d %s %d',
+                $from->day,
+                $bulanFrom,
+                $from->year
+            );
         } elseif ($sameMonth && $from->diffInDays($to) <= 6) {
-            $periodLabel = sprintf('BULAN %s MINGGU KE-%d %d', strtoupper($bulanFrom), $weekOfMonth, $from->year);
+            $periodLabel = sprintf(
+                'BULAN %s MINGGU KE-%d %d',
+                strtoupper($bulanFrom),
+                $weekOfMonth,
+                $from->year
+            );
         } else {
-            $periodLabel = sprintf('%d %s %d s.d. %d %s %d', $from->day, $bulanFrom, $from->year, $to->day, $bulanTo, $to->year);
+            $periodLabel = sprintf(
+                '%d %s %d s.d. %d %s %d',
+                $from->day,
+                $bulanFrom,
+                $from->year,
+                $to->day,
+                $bulanTo,
+                $to->year
+            );
         }
+
         $rangeLabel = $from->equalTo($to)
-            ? sprintf('%d %s %d', $from->day, $bulanFrom, $from->year)
-            : sprintf('%d %s %d – %d %s %d', $from->day, $bulanFrom, $from->year, $to->day, $bulanTo, $to->year);
+            ? sprintf(
+                '%d %s %d',
+                $from->day,
+                $bulanFrom,
+                $from->year
+            )
+            : sprintf(
+                '%d %s %d – %d %s %d',
+                $from->day,
+                $bulanFrom,
+                $from->year,
+                $to->day,
+                $bulanTo,
+                $to->year
+            );
 
         return [
             'from' => $from,
@@ -625,12 +757,27 @@ class ReportPdfController extends Controller
         $to = $request->date('to') ?: $from;
 
         $bulan = [
-            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
-            7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+            1 => 'Januari',
+            2 => 'Februari',
+            3 => 'Maret',
+            4 => 'April',
+            5 => 'Mei',
+            6 => 'Juni',
+            7 => 'Juli',
+            8 => 'Agustus',
+            9 => 'September',
+            10 => 'Oktober',
+            11 => 'November',
+            12 => 'Desember',
         ];
         $hari = [
-            'Sunday' => 'Minggu', 'Monday' => 'Senin', 'Tuesday' => 'Selasa',
-            'Wednesday' => 'Rabu', 'Thursday' => 'Kamis', 'Friday' => 'Jumat', 'Saturday' => 'Sabtu',
+            'Sunday' => 'Minggu',
+            'Monday' => 'Senin',
+            'Tuesday' => 'Selasa',
+            'Wednesday' => 'Rabu',
+            'Thursday' => 'Kamis',
+            'Friday' => 'Jumat',
+            'Saturday' => 'Sabtu',
         ];
 
         $catId = \App\Models\Category::where('slug', 'pengunjung-online-mpp')->value('id');
@@ -644,11 +791,11 @@ class ReportPdfController extends Controller
 
         $items = ReportItem::query()
             ->where('category_id', $catId)
-            ->whereHas('report', fn ($q) => $q->whereBetween('report_date', [$from->toDateString(), $to->toDateString()]))
+            ->whereHas('report', fn($q) => $q->whereBetween('report_date', [$from->toDateString(), $to->toDateString()]))
             ->with(['report:id,report_date', 'jenisLayanan:id,name,parent_id'])
             ->get();
 
-        $dateOf = fn ($i) => $i->report?->report_date instanceof Carbon
+        $dateOf = fn($i) => $i->report?->report_date instanceof Carbon
             ? $i->report->report_date->toDateString()
             : substr((string) $i->report?->report_date, 0, 10);
 
@@ -664,7 +811,7 @@ class ReportPdfController extends Controller
             $cursor->addDay();
         }
 
-        $cellsFor = fn (array $dayMap) => $days->map(fn ($d) => (int) ($dayMap[$d['date']] ?? 0))->values()->all();
+        $cellsFor = fn(array $dayMap) => $days->map(fn($d) => (int) ($dayMap[$d['date']] ?? 0))->values()->all();
 
         // Agregasi per jenis layanan (anak di-roll-up ke induk).
         $byJl = [];
@@ -763,54 +910,114 @@ class ReportPdfController extends Controller
      */
     protected function klinikInvestasiPayload(Request $request): array
     {
-        $user = $request->user();
         $from = $request->date('from') ?: Carbon::today();
         $to = $request->date('to') ?: $from;
 
         $bulan = [
-            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
-            7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+            1 => 'Januari',
+            2 => 'Februari',
+            3 => 'Maret',
+            4 => 'April',
+            5 => 'Mei',
+            6 => 'Juni',
+            7 => 'Juli',
+            8 => 'Agustus',
+            9 => 'September',
+            10 => 'Oktober',
+            11 => 'November',
+            12 => 'Desember',
         ];
+
         $hari = [
-            'Sunday' => 'Minggu', 'Monday' => 'Senin', 'Tuesday' => 'Selasa',
-            'Wednesday' => 'Rabu', 'Thursday' => 'Kamis', 'Friday' => 'Jumat', 'Saturday' => 'Sabtu',
+            'Sunday' => 'Minggu',
+            'Monday' => 'Senin',
+            'Tuesday' => 'Selasa',
+            'Wednesday' => 'Rabu',
+            'Thursday' => 'Kamis',
+            'Friday' => 'Jumat',
+            'Saturday' => 'Sabtu',
         ];
 
-        $subId = SubBidang::where('name', 'like', '%Klinik Investasi%')->value('id');
+        $sub = SubBidang::where('name', 'like', '%Klinik Investasi%')
+            ->first();
 
-        $lokets = Loket::where('is_active', true)
-            ->where('sub_bidang_id', $subId)
-            ->orderBy('sort_order')->orderBy('name')
-            ->get(['id', 'name', 'sort_order']);
+        if (!$sub) {
+            return [
+                'from' => $from,
+                'to' => $to,
+                'period_label' => '',
+                'range_label' => '',
+                'days' => [],
+                'rows' => [],
+                'col_totals' => [],
+                'grand_total' => 0,
+            ];
+        }
+
+        $subId = $sub->id;
+
+        $lokets = $sub->lokets()
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get([
+                'lokets.id',
+                'lokets.name',
+                'lokets.sort_order',
+            ]);
 
         $items = ReportItem::query()
             ->where('sub_bidang_id', $subId)
-            ->whereHas('report', fn ($q) => $q->whereBetween('report_date', [$from->toDateString(), $to->toDateString()]))
-            ->with(['report:id,report_date', 'loket:id,name'])
+            ->whereHas('report', function ($q) use ($from, $to) {
+                $q->whereBetween('report_date', [
+                    $from->toDateString(),
+                    $to->toDateString(),
+                ]);
+            })
+            ->with([
+                'report:id,report_date',
+                'loket:id,name',
+            ])
             ->get();
 
-        $dateOf = fn ($i) => $i->report?->report_date instanceof Carbon
+        $dateOf = fn($i) => $i->report?->report_date instanceof Carbon
             ? $i->report->report_date->toDateString()
             : substr((string) $i->report?->report_date, 0, 10);
 
         $days = collect();
         $cursor = $from->copy();
+
         while ($cursor->lte($to)) {
             $days->push([
                 'date' => $cursor->toDateString(),
                 'dow' => $hari[$cursor->format('l')] ?? '',
-                'label' => sprintf('%d %s %d', $cursor->day, $bulan[$cursor->month] ?? $cursor->format('F'), $cursor->year),
+                'label' => sprintf(
+                    '%d %s %d',
+                    $cursor->day,
+                    $bulan[$cursor->month] ?? $cursor->format('F'),
+                    $cursor->year
+                ),
             ]);
+
             $cursor->addDay();
         }
 
-        $cellsFor = fn (array $dayMap) => $days->map(fn ($d) => (int) ($dayMap[$d['date']] ?? 0))->values()->all();
-        $dayMapFor = function ($g) use ($dateOf) {
-            $m = [];
-            foreach ($g as $it) {
-                $m[$dateOf($it)] = ($m[$dateOf($it)] ?? 0) + (int) $it->jumlah;
+        $cellsFor = fn(array $dayMap) => $days
+            ->map(fn($d) => (int) ($dayMap[$d['date']] ?? 0))
+            ->values()
+            ->all();
+
+        $dayMapFor = function ($group) use ($dateOf) {
+            $map = [];
+
+            foreach ($group as $item) {
+                $date = $dateOf($item);
+
+                $map[$date] = ($map[$date] ?? 0)
+                    + (int) $item->jumlah;
             }
-            return $m;
+
+            return $map;
         };
 
         $byLoket = $items->groupBy('loket_id');
@@ -818,51 +1025,114 @@ class ReportPdfController extends Controller
         $rows = collect();
         $seen = [];
         $no = 0;
-        foreach ($lokets as $lk) {
+
+        foreach ($lokets as $loket) {
             $no++;
-            $g = $byLoket->get($lk->id, collect());
-            $cells = $cellsFor($dayMapFor($g));
-            $rows->push(['no' => $no, 'name' => $lk->name, 'cells' => $cells, 'total' => array_sum($cells)]);
-            $seen[$lk->id] = true;
+
+            $group = $byLoket->get($loket->id, collect());
+
+            $cells = $cellsFor($dayMapFor($group));
+
+            $rows->push([
+                'no' => $no,
+                'name' => $loket->name,
+                'cells' => $cells,
+                'total' => array_sum($cells),
+            ]);
+
+            $seen[$loket->id] = true;
         }
-        // Loket dengan data tapi tak terdaftar di master.
-        foreach ($byLoket as $lid => $g) {
-            if ($lid && ! isset($seen[$lid])) {
+
+        foreach ($byLoket as $loketId => $group) {
+            if ($loketId && !isset($seen[$loketId])) {
                 $no++;
-                $cells = $cellsFor($dayMapFor($g));
-                $rows->push(['no' => $no, 'name' => $g->first()->loket?->name ?: 'Loket', 'cells' => $cells, 'total' => array_sum($cells)]);
+
+                $cells = $cellsFor($dayMapFor($group));
+
+                $rows->push([
+                    'no' => $no,
+                    'name' => $group->first()->loket?->name ?? 'Loket',
+                    'cells' => $cells,
+                    'total' => array_sum($cells),
+                ]);
             }
         }
-        // Item tanpa loket.
+
         $noLoket = $items->whereNull('loket_id');
+
         if ($noLoket->isNotEmpty()) {
             $no++;
+
             $cells = $cellsFor($dayMapFor($noLoket));
-            $rows->push(['no' => $no, 'name' => '(Tanpa Loket)', 'cells' => $cells, 'total' => array_sum($cells)]);
+
+            $rows->push([
+                'no' => $no,
+                'name' => '(Tanpa Loket)',
+                'cells' => $cells,
+                'total' => array_sum($cells),
+            ]);
         }
 
         $colTotals = array_fill(0, $days->count(), 0);
-        foreach ($rows as $r) {
-            foreach ($r['cells'] as $idx => $v) {
-                $colTotals[$idx] += $v;
+
+        foreach ($rows as $row) {
+            foreach ($row['cells'] as $idx => $value) {
+                $colTotals[$idx] += $value;
             }
         }
+
         $grand = array_sum($colTotals);
 
-        $sameMonth = $from->month === $to->month && $from->year === $to->year;
+        $sameMonth = $from->month === $to->month
+            && $from->year === $to->year;
+
         $weekOfMonth = (int) ceil($from->day / 7);
+
         $bulanFrom = $bulan[$from->month] ?? $from->format('F');
         $bulanTo = $bulan[$to->month] ?? $to->format('F');
+
         if ($from->equalTo($to)) {
-            $periodLabel = sprintf('%d %s %d', $from->day, $bulanFrom, $from->year);
+            $periodLabel = sprintf(
+                '%d %s %d',
+                $from->day,
+                $bulanFrom,
+                $from->year
+            );
         } elseif ($sameMonth && $from->diffInDays($to) <= 6) {
-            $periodLabel = sprintf('BULAN %s MINGGU KE-%d %d', strtoupper($bulanFrom), $weekOfMonth, $from->year);
+            $periodLabel = sprintf(
+                'BULAN %s MINGGU KE-%d %d',
+                strtoupper($bulanFrom),
+                $weekOfMonth,
+                $from->year
+            );
         } else {
-            $periodLabel = sprintf('%d %s %d s.d. %d %s %d', $from->day, $bulanFrom, $from->year, $to->day, $bulanTo, $to->year);
+            $periodLabel = sprintf(
+                '%d %s %d s.d. %d %s %d',
+                $from->day,
+                $bulanFrom,
+                $from->year,
+                $to->day,
+                $bulanTo,
+                $to->year
+            );
         }
+
         $rangeLabel = $from->equalTo($to)
-            ? sprintf('%d %s %d', $from->day, $bulanFrom, $from->year)
-            : sprintf('%d %s %d – %d %s %d', $from->day, $bulanFrom, $from->year, $to->day, $bulanTo, $to->year);
+            ? sprintf(
+                '%d %s %d',
+                $from->day,
+                $bulanFrom,
+                $from->year
+            )
+            : sprintf(
+                '%d %s %d – %d %s %d',
+                $from->day,
+                $bulanFrom,
+                $from->year,
+                $to->day,
+                $bulanTo,
+                $to->year
+            );
 
         return [
             'from' => $from,
@@ -884,14 +1154,14 @@ class ReportPdfController extends Controller
 
         $bidangId = Bidang::where('name', 'like', '%Penanaman Modal%')->value('id');
         $subId = SubBidang::where('name', 'like', '%Penanaman Modal%')
-            ->when($bidangId, fn ($q) => $q->where('bidang_id', $bidangId))
+            ->when($bidangId, fn($q) => $q->where('bidang_id', $bidangId))
             ->value('id');
         $catIds = \App\Models\Category::whereIn('slug', ['pelayanan', 'pengawasan'])->pluck('id');
 
         $q = ReportItem::query()
             ->where('sub_bidang_id', $subId)
             ->whereIn('category_id', $catIds)
-            ->whereHas('report', fn ($w) => $w->whereBetween('report_date', [$from->toDateString(), $to->toDateString()]))
+            ->whereHas('report', fn($w) => $w->whereBetween('report_date', [$from->toDateString(), $to->toDateString()]))
             ->with([
                 'category:id,name,color,is_service',
                 'subBidang:id,name',
@@ -935,14 +1205,14 @@ class ReportPdfController extends Controller
 
         $bidangId = Bidang::where('name', 'like', '%Penanaman Modal%')->value('id');
         $subId = SubBidang::where('name', 'like', '%Penanaman Modal%')
-            ->when($bidangId, fn ($q) => $q->where('bidang_id', $bidangId))
+            ->when($bidangId, fn($q) => $q->where('bidang_id', $bidangId))
             ->value('id');
         $catIds = \App\Models\Category::whereIn('slug', ['pelayanan', 'pengawasan'])->pluck('id');
 
         $items = ReportItem::query()
             ->where('sub_bidang_id', $subId)
             ->whereIn('category_id', $catIds)
-            ->whereHas('report', fn ($w) => $w->whereBetween('report_date', [$from->toDateString(), $to->toDateString()]))
+            ->whereHas('report', fn($w) => $w->whereBetween('report_date', [$from->toDateString(), $to->toDateString()]))
             ->with([
                 'category:id,name',
                 'loket:id,name',
@@ -955,8 +1225,18 @@ class ReportPdfController extends Controller
             ->get();
 
         $bulan = [
-            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
-            7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+            1 => 'Januari',
+            2 => 'Februari',
+            3 => 'Maret',
+            4 => 'April',
+            5 => 'Mei',
+            6 => 'Juni',
+            7 => 'Juli',
+            8 => 'Agustus',
+            9 => 'September',
+            10 => 'Oktober',
+            11 => 'November',
+            12 => 'Desember',
         ];
         $bulanFrom = $bulan[$from->month] ?? $from->format('F');
         $bulanTo = $bulan[$to->month] ?? $to->format('F');
@@ -983,7 +1263,7 @@ class ReportPdfController extends Controller
         // ── Master (selalu ditampilkan walau 0) ──
         // Unit: admin lihat semua; non-admin hanya unitnya sendiri.
         $bidangs = Bidang::where('is_active', true)
-            ->when(! $admin, fn ($q) => $q->where('id', $user?->bidang_id))
+            ->when(! $admin, fn($q) => $q->where('id', $user?->bidang_id))
             ->orderBy('sort_order')->orderBy('name')
             ->get();
         $bidangIds = $bidangs->pluck('id');
@@ -1016,10 +1296,10 @@ class ReportPdfController extends Controller
             ])
             ->whereBetween('report_date', [$from->toDateString(), $to->toDateString()])
             ->get();
-        $itemsByBidang = $reports->groupBy('bidang_id')->map(fn ($rs) => $rs->flatMap->items);
+        $itemsByBidang = $reports->groupBy('bidang_id')->map(fn($rs) => $rs->flatMap->items);
 
         // Pemetaan item ke jenis layanan induk (roll-up anak → induk).
-        $parentId = fn ($i) => $i->jenisLayanan?->parent_id ?: $i->jenis_layanan_id;
+        $parentId = fn($i) => $i->jenisLayanan?->parent_id ?: $i->jenis_layanan_id;
 
         $units = $bidangs->map(function ($bidang) use ($subsByBidang, $loketsBySub, $jlByBidang, $itemsByBidang, $parentId) {
             $unitItems = $itemsByBidang->get($bidang->id, collect());
@@ -1027,43 +1307,43 @@ class ReportPdfController extends Controller
             if ($unitItems->isEmpty()) {
                 return null;
             }
-            $loketItems = $unitItems->filter(fn ($i) => $i->loket_id);
-            $nonLoket = $unitItems->reject(fn ($i) => $i->loket_id);
+            $loketItems = $unitItems->filter(fn($i) => $i->loket_id);
+            $nonLoket = $unitItems->reject(fn($i) => $i->loket_id);
 
             // Sub unit: hanya yang ada datanya; tetap menampilkan SEMUA loket aktifnya (incl 0).
             $subWithData = $loketItems->pluck('sub_bidang_id')->filter()->unique()->all();
             $subs = ($subsByBidang->get($bidang->id, collect()))
-                ->filter(fn ($sub) => in_array($sub->id, $subWithData))
+                ->filter(fn($sub) => in_array($sub->id, $subWithData))
                 ->map(function ($sub) use ($loketsBySub, $loketItems) {
-                $subItems = $loketItems->where('sub_bidang_id', $sub->id);
-                $cnt = $subItems->groupBy('loket_id')->map(fn ($g) => (int) $g->sum('jumlah'));
-                $masterLokets = $loketsBySub->get($sub->id, collect());
-                $lokets = collect();
-                $seen = [];
-                foreach ($masterLokets as $lk) {
-                    $lokets->push(['name' => $lk->name, 'count' => (int) ($cnt[$lk->id] ?? 0)]);
-                    $seen[$lk->id] = true;
-                }
-                foreach ($subItems->whereNotNull('loket_id')->groupBy('loket_id') as $lid => $g) {
-                    if (! isset($seen[$lid])) {
-                        $lokets->push(['name' => $g->first()->loket?->name ?: 'Loket', 'count' => (int) $g->sum('jumlah')]);
+                    $subItems = $loketItems->where('sub_bidang_id', $sub->id);
+                    $cnt = $subItems->groupBy('loket_id')->map(fn($g) => (int) $g->sum('jumlah'));
+                    $masterLokets = $loketsBySub->get($sub->id, collect());
+                    $lokets = collect();
+                    $seen = [];
+                    foreach ($masterLokets as $lk) {
+                        $lokets->push(['name' => $lk->name, 'count' => (int) ($cnt[$lk->id] ?? 0)]);
+                        $seen[$lk->id] = true;
                     }
-                }
+                    foreach ($subItems->whereNotNull('loket_id')->groupBy('loket_id') as $lid => $g) {
+                        if (! isset($seen[$lid])) {
+                            $lokets->push(['name' => $g->first()->loket?->name ?: 'Loket', 'count' => (int) $g->sum('jumlah')]);
+                        }
+                    }
 
-                return [
-                    'name' => $sub->name,
-                    'lokets' => $lokets->values(),
-                    'loket_total' => (int) $subItems->sum('jumlah'),
-                ];
-            })->values();
+                    return [
+                        'name' => $sub->name,
+                        'lokets' => $lokets->values(),
+                        'loket_total' => (int) $subItems->sum('jumlah'),
+                    ];
+                })->values();
 
             // ── Blok Layanan Unit (independen dari sub) ──
             $jlMaster = $jlByBidang->get($bidang->id, collect());
 
             // Tabel perizinan: hanya bila unit punya item perizinan; saat tampil, enumerasi SEMUA jenis layanan perizinan (incl 0).
-            $perizSource = $nonLoket->filter(fn ($i) => $i->category?->is_perizinan);
+            $perizSource = $nonLoket->filter(fn($i) => $i->category?->is_perizinan);
             $perizItems = $perizSource->groupBy($parentId);
-            $perizinan = $perizSource->isEmpty() ? collect() : $jlMaster->filter(fn ($j) => $j->category?->is_perizinan)->map(function ($j) use ($perizItems) {
+            $perizinan = $perizSource->isEmpty() ? collect() : $jlMaster->filter(fn($j) => $j->category?->is_perizinan)->map(function ($j) use ($perizItems) {
                 $g = $perizItems->get($j->id, collect());
 
                 return [
@@ -1072,25 +1352,25 @@ class ReportPdfController extends Controller
                     'perlu_perbaikan' => (int) $g->sum('perlu_perbaikan'),
                     'proses' => (int) $g->sum('proses'),
                     'selesai' => (int) $g->sum('selesai'),
-                    'keterangan' => $g->pluck('notes')->map(fn ($n) => trim((string) $n))->filter()->unique()->implode('; '),
+                    'keterangan' => $g->pluck('notes')->map(fn($n) => trim((string) $n))->filter()->unique()->implode('; '),
                 ];
             })->values();
 
             // Rekap Jenis Layanan/Keperluan unit: hanya bila ada datanya; saat tampil, enumerasi "Verifikasi Berkas" (incl 0) + sisanya.
-            $nonPeriz = $nonLoket->reject(fn ($i) => $i->category?->is_perizinan);
+            $nonPeriz = $nonLoket->reject(fn($i) => $i->category?->is_perizinan);
             $jenis = collect();
             if ($nonPeriz->isNotEmpty()) {
                 $byParent = $nonPeriz->groupBy($parentId);
-                $verifJl = $jlMaster->filter(fn ($j) => $j->category && ! $j->category->is_perizinan && $j->category->name === 'Verifikasi Berkas');
+                $verifJl = $jlMaster->filter(fn($j) => $j->category && ! $j->category->is_perizinan && $j->category->name === 'Verifikasi Berkas');
                 $used = [];
                 foreach ($verifJl as $j) {
                     $jenis->push(['name' => $j->name, 'count' => (int) ($byParent->get($j->id, collect())->sum('jumlah'))]);
                     $used[$j->id] = true;
                 }
                 // Item non-perizinan lain yang ada datanya (mis. kegiatan), dikelompokkan per jenis layanan/keperluan.
-                $rest = $nonPeriz->reject(fn ($i) => isset($used[$parentId($i)]))
-                    ->groupBy(fn ($i) => $i->jenisLayanan?->parent?->name ?: $i->jenisLayanan?->name ?: ($i->purpose ?: '—'))
-                    ->map(fn ($g, $name) => ['name' => $name, 'count' => (int) $g->sum('jumlah')])
+                $rest = $nonPeriz->reject(fn($i) => isset($used[$parentId($i)]))
+                    ->groupBy(fn($i) => $i->jenisLayanan?->parent?->name ?: $i->jenisLayanan?->name ?: ($i->purpose ?: '—'))
+                    ->map(fn($g, $name) => ['name' => $name, 'count' => (int) $g->sum('jumlah')])
                     ->sortByDesc('count');
                 foreach ($rest as $r) {
                     $jenis->push($r);
@@ -1107,14 +1387,29 @@ class ReportPdfController extends Controller
         })->filter()->values();
 
         $hari = [
-            'Sunday' => 'Minggu', 'Monday' => 'Senin', 'Tuesday' => 'Selasa',
-            'Wednesday' => 'Rabu', 'Thursday' => 'Kamis', 'Friday' => 'Jumat', 'Saturday' => 'Sabtu',
+            'Sunday' => 'Minggu',
+            'Monday' => 'Senin',
+            'Tuesday' => 'Selasa',
+            'Wednesday' => 'Rabu',
+            'Thursday' => 'Kamis',
+            'Friday' => 'Jumat',
+            'Saturday' => 'Sabtu',
         ];
         $bulan = [
-            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
-            7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+            1 => 'Januari',
+            2 => 'Februari',
+            3 => 'Maret',
+            4 => 'April',
+            5 => 'Mei',
+            6 => 'Juni',
+            7 => 'Juli',
+            8 => 'Agustus',
+            9 => 'September',
+            10 => 'Oktober',
+            11 => 'November',
+            12 => 'Desember',
         ];
-        $fmt = fn (Carbon $d) => sprintf('%s, %d %s %d', $hari[$d->format('l')] ?? '', $d->day, $bulan[$d->month] ?? '', $d->year);
+        $fmt = fn(Carbon $d) => sprintf('%s, %d %s %d', $hari[$d->format('l')] ?? '', $d->day, $bulan[$d->month] ?? '', $d->year);
 
         return [
             'from' => $from,
@@ -1173,27 +1468,42 @@ class ReportPdfController extends Controller
 
         $allItems = $reports->flatMap->items;
         // Pisahkan entri perizinan (funnel) dari statistik pemohon.
-        $pemohonItems = $allItems->reject(fn ($i) => $i->category?->is_perizinan);
+        $pemohonItems = $allItems->reject(fn($i) => $i->category?->is_perizinan);
 
-        $byLoket = $pemohonItems->filter(fn ($i) => $i->loket)->groupBy(fn ($i) => $i->loket->name)->map(fn ($g) => $g->sum('jumlah'))->sortDesc();
-        $bySubBidang = $pemohonItems->groupBy(fn ($i) => $i->subBidang?->name ?: '— Tanpa Sub Bidang —')->map(fn ($g) => $g->sum('jumlah'))->sortDesc();
+        $byLoket = $pemohonItems->filter(fn($i) => $i->loket)->groupBy(fn($i) => $i->loket->name)->map(fn($g) => $g->sum('jumlah'))->sortDesc();
+        $bySubBidang = $pemohonItems->groupBy(fn($i) => $i->subBidang?->name ?: '— Tanpa Sub Bidang —')->map(fn($g) => $g->sum('jumlah'))->sortDesc();
         // Roll-up ke induk jenis layanan bila ada (mis. KTP/KEPENDUDUKAN → DISPENDUKCAPIL).
-        $byJenis = $pemohonItems->groupBy(fn ($i) => $i->jenisLayanan?->parent?->name ?: $i->jenisLayanan?->name ?: ($i->purpose ?: '-'))->map(fn ($g) => $g->sum('jumlah'))->sortDesc();
-        $byCategory = $reports->groupBy(fn ($r) => $r->category?->name ?: '-');
+        $byJenis = $pemohonItems->groupBy(fn($i) => $i->jenisLayanan?->parent?->name ?: $i->jenisLayanan?->name ?: ($i->purpose ?: '-'))->map(fn($g) => $g->sum('jumlah'))->sortDesc();
+        $byCategory = $reports->groupBy(fn($r) => $r->category?->name ?: '-');
 
         $totalItems = (int) $pemohonItems->sum('jumlah');
         $totalViolations = $reports->sum('violations_count');
         $byPerizinan = $this->funnelByLayanan($allItems);
 
         $hari = [
-            'Sunday' => 'Minggu', 'Monday' => 'Senin', 'Tuesday' => 'Selasa',
-            'Wednesday' => 'Rabu', 'Thursday' => 'Kamis', 'Friday' => 'Jumat', 'Saturday' => 'Sabtu',
+            'Sunday' => 'Minggu',
+            'Monday' => 'Senin',
+            'Tuesday' => 'Selasa',
+            'Wednesday' => 'Rabu',
+            'Thursday' => 'Kamis',
+            'Friday' => 'Jumat',
+            'Saturday' => 'Sabtu',
         ];
         $bulan = [
-            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
-            7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+            1 => 'Januari',
+            2 => 'Februari',
+            3 => 'Maret',
+            4 => 'April',
+            5 => 'Mei',
+            6 => 'Juni',
+            7 => 'Juli',
+            8 => 'Agustus',
+            9 => 'September',
+            10 => 'Oktober',
+            11 => 'November',
+            12 => 'Desember',
         ];
-        $fmt = fn (Carbon $d) => sprintf('%s, %d %s %d', $hari[$d->format('l')] ?? '', $d->day, $bulan[$d->month] ?? '', $d->year);
+        $fmt = fn(Carbon $d) => sprintf('%s, %d %s %d', $hari[$d->format('l')] ?? '', $d->day, $bulan[$d->month] ?? '', $d->year);
 
         return [
             'bidang' => $bidang,
@@ -1248,7 +1558,7 @@ class ReportPdfController extends Controller
         // Sub bidang ada di report_items (bukan reports), jadi di-scope lewat item.
         $items = ReportItem::query()
             ->where('sub_bidang_id', $subBidang->id)
-            ->whereHas('report', fn ($q) => $q->whereBetween('report_date', [$from->toDateString(), $to->toDateString()]))
+            ->whereHas('report', fn($q) => $q->whereBetween('report_date', [$from->toDateString(), $to->toDateString()]))
             ->with([
                 'report:id,report_date,user_id,violations_count',
                 'report.user:id,name',
@@ -1259,16 +1569,16 @@ class ReportPdfController extends Controller
                 'photos',
             ])
             ->get()
-            ->sortBy(fn ($i) => $i->report?->report_date)
+            ->sortBy(fn($i) => $i->report?->report_date)
             ->values();
 
-        $pemohonItems = $items->reject(fn ($i) => $i->category?->is_perizinan);
-        $byLoket = $pemohonItems->filter(fn ($i) => $i->loket)->groupBy(fn ($i) => $i->loket->name)->map(fn ($g) => $g->sum('jumlah'))->sortDesc();
-        $byKategori = $pemohonItems->groupBy(fn ($i) => $i->category?->name ?: '— Tanpa Kategori —')
-            ->map(fn ($catItems) => [
+        $pemohonItems = $items->reject(fn($i) => $i->category?->is_perizinan);
+        $byLoket = $pemohonItems->filter(fn($i) => $i->loket)->groupBy(fn($i) => $i->loket->name)->map(fn($g) => $g->sum('jumlah'))->sortDesc();
+        $byKategori = $pemohonItems->groupBy(fn($i) => $i->category?->name ?: '— Tanpa Kategori —')
+            ->map(fn($catItems) => [
                 'total' => (int) $catItems->sum('jumlah'),
-                'jenis' => $catItems->groupBy(fn ($i) => $i->jenisLayanan?->parent?->name ?: $i->jenisLayanan?->name ?: ($i->purpose ?: '-'))
-                    ->map(fn ($g) => (int) $g->sum('jumlah'))
+                'jenis' => $catItems->groupBy(fn($i) => $i->jenisLayanan?->parent?->name ?: $i->jenisLayanan?->name ?: ($i->purpose ?: '-'))
+                    ->map(fn($g) => (int) $g->sum('jumlah'))
                     ->sortDesc(),
             ])
             ->sortByDesc('total');
@@ -1276,14 +1586,29 @@ class ReportPdfController extends Controller
         $totalViolations = $items->pluck('report')->filter()->unique('id')->sum('violations_count');
 
         $hari = [
-            'Sunday' => 'Minggu', 'Monday' => 'Senin', 'Tuesday' => 'Selasa',
-            'Wednesday' => 'Rabu', 'Thursday' => 'Kamis', 'Friday' => 'Jumat', 'Saturday' => 'Sabtu',
+            'Sunday' => 'Minggu',
+            'Monday' => 'Senin',
+            'Tuesday' => 'Selasa',
+            'Wednesday' => 'Rabu',
+            'Thursday' => 'Kamis',
+            'Friday' => 'Jumat',
+            'Saturday' => 'Sabtu',
         ];
         $bulan = [
-            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
-            7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+            1 => 'Januari',
+            2 => 'Februari',
+            3 => 'Maret',
+            4 => 'April',
+            5 => 'Mei',
+            6 => 'Juni',
+            7 => 'Juli',
+            8 => 'Agustus',
+            9 => 'September',
+            10 => 'Oktober',
+            11 => 'November',
+            12 => 'Desember',
         ];
-        $fmt = fn (Carbon $d) => sprintf('%s, %d %s %d', $hari[$d->format('l')] ?? '', $d->day, $bulan[$d->month] ?? '', $d->year);
+        $fmt = fn(Carbon $d) => sprintf('%s, %d %s %d', $hari[$d->format('l')] ?? '', $d->day, $bulan[$d->month] ?? '', $d->year);
 
         return [
             'sub_bidang' => $subBidang->load('bidang:id,name'),

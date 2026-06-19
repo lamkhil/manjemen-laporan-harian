@@ -12,13 +12,13 @@ class LoketController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $q = Loket::query()->with('subBidang:id,name,bidang_id')->orderBy('sort_order')->orderBy('name');
+        $q = Loket::query()->with('subBidangs:id,name,bidang_id')->orderBy('sort_order')->orderBy('name');
 
         if ($request->boolean('active_only')) {
             $q->where('is_active', true);
         }
         if ($subId = $request->integer('sub_bidang_id')) {
-            $q->where('sub_bidang_id', $subId);
+            $q->whereHas('subBidangs', fn ($s) => $s->whereKey($subId));
         }
         if ($request->boolean('mine')) {
             $this->scopeToUser($q, $request->user());

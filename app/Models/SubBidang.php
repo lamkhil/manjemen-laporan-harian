@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SubBidang extends Model
@@ -33,8 +34,13 @@ class SubBidang extends Model
         return $this->belongsTo(Bidang::class);
     }
 
-    public function lokets(): HasMany
+    public function lokets(): BelongsToMany
     {
-        return $this->hasMany(Loket::class)->orderBy('sort_order')->orderBy('name');
+        return $this->belongsToMany(
+            Loket::class,
+            'loket_sub_bidang'
+        )
+            ->withPivot('sort_order')
+            ->orderByPivot('sort_order');
     }
 }

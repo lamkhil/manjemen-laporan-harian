@@ -203,8 +203,11 @@ export default function AktivitasEditPage() {
   // - Sub Bidang dipilih → loket milik sub itu.
   // - Bidang saja dipilih → semua loket di bawah bidang itu.
   const availableLokets = subId
-    ? lokets.filter(l => l.sub_bidang_id === subId)
-    : (formBidangId ? lokets.filter(l => l.sub_bidang?.bidang_id === formBidangId) : [])
+    ? lokets.filter(l =>
+      l.sub_bidangs?.some(sb => sb.id === subId)
+    )
+    : [];
+
   const subBidangHasLokets = availableLokets.length > 0
 
   // ---- Lampiran (staging) ----------------------------------------------------
@@ -329,7 +332,7 @@ export default function AktivitasEditPage() {
     }
   }
 
-return (
+  return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
         <Link to="/aktivitas" className="text-brand-600">← Kembali</Link>
@@ -438,67 +441,67 @@ return (
             </>
           ) : isService ? (
             <>
-            <div>
-              <label className="label">Jenis Layanan{jenisLayananRequired ? <Req /> : <Opt />}</label>
-              <Select value={form.jenis_layanan_id || ''} placeholder="— Pilih —" clearable={!jenisLayananRequired}
-                onCreate={canManageMaster ? addJenisLayanan : undefined} createLabel="Tambah Jenis Layanan"
-                options={jenisLayananOptions.map(j => ({ value: j.id, label: `${j.parent ? j.parent.name + ' › ' : ''}${j.name}${j.category ? ` · ${j.category.name}` : ''}` }))}
-                onChange={(v) => {
-                  const jl = jenisLayananOptions.find(j => j.id === +v)
-                  setForm({ ...form, jenis_layanan_id: v, purpose: jl?.name || form.purpose, category_id: jl?.category_id || form.category_id })
-                }} />
-            </div>
-            {subBidangHasLokets ? (
               <div>
-                <label className="label">Loket<Req /></label>
-                <Select value={form.loket_id || ''} placeholder="— Pilih —"
-                  options={availableLokets.map(l => ({ value: l.id, label: l.sub_bidang && !subId ? `${l.name} · ${l.sub_bidang.name}` : l.name }))}
+                <label className="label">Jenis Layanan{jenisLayananRequired ? <Req /> : <Opt />}</label>
+                <Select value={form.jenis_layanan_id || ''} placeholder="— Pilih —" clearable={!jenisLayananRequired}
+                  onCreate={canManageMaster ? addJenisLayanan : undefined} createLabel="Tambah Jenis Layanan"
+                  options={jenisLayananOptions.map(j => ({ value: j.id, label: `${j.parent ? j.parent.name + ' › ' : ''}${j.name}${j.category ? ` · ${j.category.name}` : ''}` }))}
                   onChange={(v) => {
-                    const lk = availableLokets.find(l => l.id === +v)
-                    setForm({ ...form, loket_id: v, sub_bidang_id: form.sub_bidang_id || lk?.sub_bidang_id || '' })
+                    const jl = jenisLayananOptions.find(j => j.id === +v)
+                    setForm({ ...form, jenis_layanan_id: v, purpose: jl?.name || form.purpose, category_id: jl?.category_id || form.category_id })
                   }} />
               </div>
-            ) : (
+              {subBidangHasLokets ? (
+                <div>
+                  <label className="label">Loket<Req /></label>
+                  <Select value={form.loket_id || ''} placeholder="— Pilih —"
+                    options={availableLokets.map(l => ({ value: l.id, label: l.sub_bidang && !subId ? `${l.name} · ${l.sub_bidang.name}` : l.name }))}
+                    onChange={(v) => {
+                      const lk = availableLokets.find(l => l.id === +v)
+                      setForm({ ...form, loket_id: v, sub_bidang_id: form.sub_bidang_id || lk?.sub_bidang_id || '' })
+                    }} />
+                </div>
+              ) : (
+                <div>
+                  <label className="label">Detail Lokasi<Opt /></label>
+                  <input className="input" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="cth. Meeting Hall Siola R.203" />
+                </div>
+              )}
               <div>
-                <label className="label">Detail Lokasi<Opt /></label>
-                <input className="input" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="cth. Meeting Hall Siola R.203" />
+                <label className="label">Keperluan<Opt /></label>
+                <input className="input" value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} placeholder="cth. PERIZINAN" />
               </div>
-            )}
-            <div>
-              <label className="label">Keperluan<Opt /></label>
-              <input className="input" value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} placeholder="cth. PERIZINAN" />
-            </div>
-            <div>
-              <label className="label">NIB / No Online / SK<Opt /></label>
-              <input className="input" value={form.nib} onChange={(e) => setForm({ ...form, nib: e.target.value })} />
-            </div>
-            <div>
-              <label className="label">Nama Pemohon<Opt /></label>
-              <input className="input" value={form.applicant_name} onChange={(e) => setForm({ ...form, applicant_name: e.target.value })} />
-            </div>
-            <div>
-              <label className="label">Jumlah Pemohon<Opt /></label>
-              <input type="number" min="1" className="input" value={form.jumlah}
-                onChange={(e) => setForm({ ...form, jumlah: Math.max(1, +e.target.value || 1) })} />
-            </div>
-            <div>
-              <label className="label">Jenis Kelamin<Opt /></label>
-              <Select value={form.gender} placeholder="—" clearable searchable={false}
-                options={[{ value: 'L', label: 'Laki-laki' }, { value: 'P', label: 'Perempuan' }]}
-                onChange={(v) => setForm({ ...form, gender: v })} />
-            </div>
-            <div>
-              <label className="label">Perusahaan<Opt /></label>
-              <input className="input" value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} />
-            </div>
-            <div>
-              <label className="label">No. Telp / WhatsApp<Opt /></label>
-              <input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-            </div>
-            <div>
-              <label className="label">Email<Opt /></label>
-              <input className="input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-            </div>
+              <div>
+                <label className="label">NIB / No Online / SK<Opt /></label>
+                <input className="input" value={form.nib} onChange={(e) => setForm({ ...form, nib: e.target.value })} />
+              </div>
+              <div>
+                <label className="label">Nama Pemohon<Opt /></label>
+                <input className="input" value={form.applicant_name} onChange={(e) => setForm({ ...form, applicant_name: e.target.value })} />
+              </div>
+              <div>
+                <label className="label">Jumlah Pemohon<Opt /></label>
+                <input type="number" min="1" className="input" value={form.jumlah}
+                  onChange={(e) => setForm({ ...form, jumlah: Math.max(1, +e.target.value || 1) })} />
+              </div>
+              <div>
+                <label className="label">Jenis Kelamin<Opt /></label>
+                <Select value={form.gender} placeholder="—" clearable searchable={false}
+                  options={[{ value: 'L', label: 'Laki-laki' }, { value: 'P', label: 'Perempuan' }]}
+                  onChange={(v) => setForm({ ...form, gender: v })} />
+              </div>
+              <div>
+                <label className="label">Perusahaan<Opt /></label>
+                <input className="input" value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} />
+              </div>
+              <div>
+                <label className="label">No. Telp / WhatsApp<Opt /></label>
+                <input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+              </div>
+              <div>
+                <label className="label">Email<Opt /></label>
+                <input className="input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+              </div>
             </>
           ) : (
             <>
