@@ -3,7 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Loket extends Model
 {
@@ -25,11 +26,16 @@ class Loket extends Model
         ];
     }
 
-    public function subBidangs()
+    public function subBidangs(): BelongsToMany
     {
         return $this->belongsToMany(
             SubBidang::class,
             'loket_sub_bidang'
         );
+    }
+
+    public function reportItems(): HasMany
+    {
+        return $this->hasMany(ReportItem::class);
     }
 }
