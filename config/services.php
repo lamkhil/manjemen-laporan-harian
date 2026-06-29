@@ -41,4 +41,16 @@ return [
         'secret_key' => env('TURNSTILE_SECRET_KEY'),
     ],
 
+    // SSO DPMPTSP Surabaya — sumber data pengunjung (SIPINTAR & Website).
+    // Dipakai oleh command sinkronisasi terjadwal. Kosongkan untuk menonaktifkan.
+    'dpmptsp_sso' => [
+        'username' => env('DPMPTSP_SSO_USERNAME'),
+        'password' => env('DPMPTSP_SSO_PASSWORD'),
+        // NIK admin level "su" yang terdaftar di SSO (parameter "pelayanan").
+        'pelayanan' => env('DPMPTSP_SSO_PELAYANAN'),
+        'sipintar_url' => env('DPMPTSP_SSO_SIPINTAR_URL', 'https://dpm-ptsp.surabaya.go.id/sso/apisipintar.php'),
+        'pengunjung_url' => env('DPMPTSP_SSO_PENGUNJUNG_URL', 'https://dpm-ptsp.surabaya.go.id/sso/apipengunjung.php'),
+        'lokasi' => env('DPMPTSP_SSO_LOKASI', 'Surabaya'),
+    ],
+
 ];
