@@ -289,6 +289,7 @@ export default function DocsPage() {
     { id: 'tipe-kategori', label: 'Tipe Kategori & Formnya' },
     { id: 'lampiran', label: 'Lampiran (foto/file/link)' },
     { id: 'filter-rekap', label: 'Filter, Rekap & Export' },
+    { id: 'gratifikasi', label: 'Pengendalian Gratifikasi' },
     { id: 'koordinator', label: 'Panduan Koordinator' },
     { id: 'kategori', label: '• Kategori' },
     { id: 'jenis-layanan', label: '• Jenis Layanan' },
@@ -427,8 +428,54 @@ export default function DocsPage() {
             </div>
           </Section>
 
+          {/* ============ PENGENDALIAN GRATIFIKASI ============ */}
+          <Section id="gratifikasi" title="⑤ Pengendalian Gratifikasi" subtitle="Survei kepatuhan gratifikasi — wajib diisi seluruh pegawai.">
+            <div className="grid lg:grid-cols-2 gap-5 items-start">
+              <div className="space-y-3">
+                <Step n={1} title="Buka menu Pengendalian Gratifikasi">
+                  Tersedia untuk semua pegawai. Berisi dua tab: <Pill tone="sky">Riwayat</Pill> survei Anda dan <Pill tone="violet">Rekap</Pill> ringkasan.
+                </Step>
+                <Step n={2} title="Klik “+ Isi Survei”">
+                  Pertanyaan pertama: apakah Anda menerima gratifikasi pada periode ini?
+                  <div className="mt-1">
+                    <Pill tone="emerald">Tidak</Pill> → survei selesai (pernyataan tidak menerima).{' '}
+                    <Pill tone="amber">Ya</Pill> → lanjut mengisi rincian (jenis, pemberi, tujuan, nilai, dan status pelaporan).
+                  </div>
+                </Step>
+                <Step n={3} title="Cabang status pelaporan">
+                  Bila memilih <b>Ya</b>: jika <b>sudah dilaporkan</b> → isi kepada siapa & kapan; jika <b>belum</b> → isi alasan & status pemberian.
+                  Pilihan <b>“Lainnya”</b> memunculkan kolom isian bebas.
+                </Step>
+                <Step n={4} title="Wajib mingguan & pop-up otomatis">
+                  Mulai <b>Jumat</b>, bila pekan berjalan belum diisi, muncul pop-up yang
+                  <b> tidak bisa ditutup</b> sebelum survei dikirim. Cukup jawab “Tidak” bila memang tidak ada.
+                  Anda juga boleh mengisi <b>kapan saja</b> bila menerima gratifikasi.
+                </Step>
+                <Step n={5} title="Siapa melihat apa">
+                  <Pill>Pegawai</Pill> riwayat sendiri · <Pill tone="sky">Koord. Sub Bidang</Pill> sub bidangnya ·
+                  <Pill tone="violet"> Koord. Bidang</Pill> seluruh bidangnya · <Pill tone="red">Admin</Pill> semua data (memantau, tidak mengisi).
+                </Step>
+                <Step n={6} title="Tab Rekap">
+                  Ringkasan per periode: total survei, persentase ada gratifikasi, <b>kepatuhan pengisian pekan ini</b>,
+                  serta rincian per jenis, pemberi, tujuan, nilai, status pelaporan, dan unit.
+                </Step>
+              </div>
+              <Shot label="Pop-up wajib mingguan" tone="brand">
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 space-y-2">
+                  <div className="text-sm font-bold text-slate-800">Survei Pengendalian Gratifikasi</div>
+                  <div className="text-xs text-slate-500">Wajib diisi untuk pekan ini.</div>
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <div className="bg-emerald-600 text-white text-center text-xs rounded-md py-2 font-medium">Tidak</div>
+                    <div className="bg-white border border-slate-200 text-slate-600 text-center text-xs rounded-md py-2 font-medium">Ya</div>
+                  </div>
+                  <div className="text-[11px] text-slate-400">Tidak dapat ditutup sebelum dikirim.</div>
+                </div>
+              </Shot>
+            </div>
+          </Section>
+
           {/* ============ KOORDINATOR ============ */}
-          <Section id="koordinator" title="⑤ Panduan Koordinator / Admin" subtitle="Menyiapkan data master sebelum aktivitas diisi.">
+          <Section id="koordinator" title="⑥ Panduan Koordinator / Admin" subtitle="Menyiapkan data master sebelum aktivitas diisi.">
             <p className="text-sm text-slate-600">
               Siapkan <b>Kategori</b>, <b>Jenis Layanan</b>, dan <b>Loket</b> agar pilihan di form aktivitas sesuai.
               {!canManage && <> <span className="text-amber-700">(Bagian ini untuk admin/koordinator.)</span></>}

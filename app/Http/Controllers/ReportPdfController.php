@@ -536,7 +536,6 @@ class ReportPdfController extends Controller
                 ->orderBy('name'),
         ])
             ->where('is_active', true)
-            ->where('id', '!=', 1) // exclude "Lainnya"
             ->where('name', 'like', 'SPP%')
             ->orderBy('sort_order')
             ->orderBy('name')

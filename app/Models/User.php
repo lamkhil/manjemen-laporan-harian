@@ -50,6 +50,11 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasMany(Report::class);
     }
 
+    public function gratifikasiSurveys(): HasMany
+    {
+        return $this->hasMany(GratifikasiSurvey::class);
+    }
+
     public function bidang(): BelongsTo
     {
         return $this->belongsTo(Bidang::class);

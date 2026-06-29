@@ -5,6 +5,7 @@ use App\Http\Controllers\AktivitasImportExportController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BidangController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\GratifikasiSurveyController;
 use App\Http\Controllers\JenisLayananController;
 use App\Http\Controllers\LoketController;
 use App\Http\Controllers\SubBidangController;
@@ -108,4 +109,13 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('reports/{report}/pdf', [ReportPdfController::class, 'download']);
     Route::get('reports/{report}/preview', [ReportPdfController::class, 'preview']);
+
+    // Survey Pengendalian Gratifikasi. Route literal didaftarkan sebelum wildcard {gratifikasi_survey}.
+    Route::get('gratifikasi-surveys/status', [GratifikasiSurveyController::class, 'status']);
+    Route::get('gratifikasi-surveys/rekap', [GratifikasiSurveyController::class, 'rekap']);
+    Route::get('gratifikasi-surveys/rekap/pdf', [GratifikasiSurveyController::class, 'rekapPdf']);
+    Route::apiResource('gratifikasi-surveys', GratifikasiSurveyController::class)
+        ->parameters(['gratifikasi-surveys' => 'gratifikasi_survey'])
+        ->except(['show']);
+    Route::get('gratifikasi-surveys/{gratifikasi_survey}', [GratifikasiSurveyController::class, 'show']);
 });

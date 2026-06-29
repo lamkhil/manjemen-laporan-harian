@@ -5,6 +5,7 @@ import { ToastHost } from '../lib/toast'
 import { ConfirmHost } from '../lib/confirm'
 import { LoadingHost } from '../lib/loading'
 import NotificationBell from './NotificationBell'
+import GratifikasiReminderModal from './GratifikasiReminderModal'
 
 const I = {
   home: 'M3 11l9-7 9 7M5 10v10h14V10',
@@ -17,6 +18,7 @@ const I = {
   users: 'M17 21v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M11 7a4 4 0 11-8 0 4 4 0 018 0zM21 21v-2a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8',
   book: 'M4 19.5A2.5 2.5 0 016.5 17H20M4 19.5A2.5 2.5 0 006.5 22H20V2H6.5A2.5 2.5 0 004 4.5v15z',
   chart: 'M4 19V5M4 19h16M8 17v-6M12 17V8M16 17v-9',
+  shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z M9 12l2 2 4-4',
 }
 
 function NavIcon({ d }) {
@@ -40,6 +42,7 @@ export default function Layout() {
       items: [
         { to: '/dashboard', label: 'Beranda', icon: I.home },
         { to: '/aktivitas', label: 'Aktivitas', icon: I.activity },
+        { to: '/gratifikasi', label: 'Pengendalian Gratifikasi', icon: I.shield },
         { to: '/rekap', label: 'Rekap (Semua)', icon: I.chart },
         { to: '/kehadiran-pemohon', label: 'Kehadiran Pemohon di MPP', icon: I.users },
         { to: '/pengunjung-spp', label: 'Pengunjung SPP', icon: I.window },
@@ -210,6 +213,7 @@ export default function Layout() {
         </Link>
       )}
 
+      <GratifikasiReminderModal />
       <ToastHost />
       <ConfirmHost />
       <LoadingHost />

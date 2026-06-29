@@ -19,6 +19,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        //jika bukan localhost force https
+        if (str_contains(config('app.url'), 'localhost') === false) {
+            \URL::forceScheme('https');
+        }
     }
 }
