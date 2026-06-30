@@ -58,10 +58,12 @@ export default function AktivitasPage() {
   const [showCustom, setShowCustom] = useState(false)
   const [cust, setCust] = useState({ from: today, to: today, jenis: 'rekap', collage: true })
 
-  // Notice fitur baru (kolase) — tampil sekali untuk staf, bisa ditutup & diingat.
+  // Notice fitur baru (kolase) — tampil untuk staf s.d. Jumat 3 Juli 2026,
+  // bisa ditutup & diingat (tidak muncul lagi). Setelah tanggal itu otomatis hilang.
   const NOTICE_KEY = 'notice.kolase-wa.v1'
+  const NOTICE_UNTIL = '2026-07-03'
   const [showNotice, setShowNotice] = useState(() => {
-    try { return !isAdmin && hasSub && !localStorage.getItem(NOTICE_KEY) } catch { return false }
+    try { return !isAdmin && hasSub && today <= NOTICE_UNTIL && !localStorage.getItem(NOTICE_KEY) } catch { return false }
   })
   function dismissNotice() {
     try { localStorage.setItem(NOTICE_KEY, '1') } catch { /* abaikan */ }
