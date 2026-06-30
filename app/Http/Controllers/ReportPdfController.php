@@ -231,13 +231,13 @@ class ReportPdfController extends Controller
 
     protected function rekapSemuaPayload(Request $request): array
     {
-        $spp = $this->pengunjungSppPayload($request);
+        // Pengunjung SPP & Klinik Investasi TIDAK disertakan di sini: keduanya sudah
+        // tercakup di Pengunjung MPP (Kehadiran) dari loket sub bidang — hindari dobel.
+        $kehadiran = $this->kehadiranPayload($request);
 
         return [
-            'range_label' => $spp['range_label'] ?? '',
-            'spp' => $spp,
-            'kehadiran' => $this->kehadiranPayload($request),
-            'klinik' => $this->klinikInvestasiPayload($request),
+            'range_label' => $kehadiran['range_label'] ?? '',
+            'kehadiran' => $kehadiran,
             'online' => $this->pengunjungOnlinePayload($request),
             'verifikasi' => $this->rekapVerifikasiPayload($request),
             'penanaman' => $this->penanamanModalListPayload($request),
