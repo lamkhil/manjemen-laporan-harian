@@ -58,6 +58,16 @@ export default function AktivitasPage() {
   const [showCustom, setShowCustom] = useState(false)
   const [cust, setCust] = useState({ from: today, to: today, jenis: 'rekap', collage: true })
 
+  // Notice fitur baru (kolase) — tampil sekali untuk staf, bisa ditutup & diingat.
+  const NOTICE_KEY = 'notice.kolase-wa.v1'
+  const [showNotice, setShowNotice] = useState(() => {
+    try { return !isAdmin && hasSub && !localStorage.getItem(NOTICE_KEY) } catch { return false }
+  })
+  function dismissNotice() {
+    try { localStorage.setItem(NOTICE_KEY, '1') } catch { /* abaikan */ }
+    setShowNotice(false)
+  }
+
   // Data referensi (kategori / unit / sub bidang) — di-cache antar kunjungan.
   const { data: refs } = useCachedData(`aktivitas:refs:${user?.role || ''}`, async () => {
     const [a, b, c] = await Promise.all([
@@ -562,6 +572,28 @@ export default function AktivitasPage() {
           <p className="text-xs text-slate-400">Rekap selalu dalam lingkup sub bidang Anda.</p>
         </div>
       </Modal>
+
+      {/* Notice fitur baru: kolase laporan untuk grup WhatsApp (non-intrusif, sekali tampil) */}
+      {showNotice && (
+        <div className="fixed bottom-4 right-4 z-40 w-[20rem] max-w-[calc(100vw-2rem)]">
+          <div className="rounded-xl border border-emerald-200 bg-white shadow-lg overflow-hidden">
+            <div className="bg-emerald-50 px-4 py-2 flex items-center justify-between">
+              <div className="text-sm font-semibold text-emerald-800">🖼️ Fitur baru: Kolase Laporan</div>
+              <button onClick={dismissNotice} className="text-emerald-400 hover:text-emerald-700 leading-none text-lg" aria-label="Tutup">×</button>
+            </div>
+            <div className="px-4 py-3 space-y-3">
+              <p className="text-sm text-slate-600">
+                Sekarang bikin <b>kolase laporan untuk grup WhatsApp</b> tinggal dari sini — tidak perlu ribet.
+                Buka menu <b>Aksi → Unduh Dokumentasi</b>.
+              </p>
+              <div className="flex items-center justify-end gap-2">
+                <button onClick={dismissNotice} className="btn-ghost btn-sm">Nanti saja</button>
+                <button onClick={() => { unduhDokumentasi(); dismissNotice() }} className="btn-primary btn-sm">Coba sekarang</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
