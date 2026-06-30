@@ -1908,32 +1908,44 @@ class ReportPdfController extends Controller
         $items = ReportItem::query()
             ->where('sub_bidang_id', $subBidang->id)
             ->whereHas('report', fn ($q) => $q->whereBetween('report_date', [$from->toDateString(), $to->toDateString()]))
-            ->with(['loket:id,name', 'jenisLayanan:id,name', 'category:id,is_perizinan,is_service', 'photos'])
+            ->with(['loket:id,name', 'jenisLayanan:id,name,parent_id', 'jenisLayanan.parent:id,name', 'category:id,is_perizinan,is_service', 'photos'])
             ->get();
 
         $pemohon = $items->reject(fn ($i) => $i->category?->is_perizinan);
-        $byLoketId = $pemohon->groupBy('loket_id');
 
-        // Semua loket sub bidang (urut sort_order pivot), termasuk yang kosong.
+        // Daftar acuan sesuai sub bidang masing-masing: pakai LOKET bila sub bidang
+        // punya loket; jika tidak, pakai daftar JENIS LAYANAN milik sub bidang itu.
         $lokets = $subBidang->lokets()->withPivot('sort_order')->get()
             ->sortBy(fn ($l) => $l->pivot->sort_order ?? 9999)->values();
 
         $rows = [];
-        foreach ($lokets as $lk) {
-            $g = $byLoketId->get($lk->id, collect());
-            $jenis = $g->groupBy(fn ($i) => $i->jenisLayanan?->name ?: ($i->purpose ?: 'Lainnya'))
-                ->map(fn ($x) => (int) $x->sum('jumlah'))->filter()->sortDesc();
-            $rows[] = [
-                'name' => $lk->name,
-                'total' => (int) $g->sum('jumlah'),
-                'jenis' => $jenis->count() > 1 ? $jenis : collect(),
-            ];
-        }
+        $extra = collect();
 
-        // Entri tanpa loket (mis. kanal non-loket) dikelompokkan per jenis layanan.
-        $extra = $byLoketId->get(null, collect())
-            ->groupBy(fn ($i) => $i->jenisLayanan?->name ?: ($i->purpose ?: 'Lainnya'))
-            ->map(fn ($x) => (int) $x->sum('jumlah'))->filter()->sortDesc();
+        if ($lokets->isNotEmpty()) {
+            $byLoketId = $pemohon->groupBy('loket_id');
+            foreach ($lokets as $lk) {
+                $g = $byLoketId->get($lk->id, collect());
+                $jenis = $g->groupBy(fn ($i) => $i->jenisLayanan?->name ?: ($i->purpose ?: 'Lainnya'))
+                    ->map(fn ($x) => (int) $x->sum('jumlah'))->filter()->sortDesc();
+                $rows[] = [
+                    'name' => $lk->name,
+                    'total' => (int) $g->sum('jumlah'),
+                    'jenis' => $jenis->count() > 1 ? $jenis : collect(),
+                ];
+            }
+            // Entri tanpa loket dikelompokkan per jenis layanan.
+            $extra = $byLoketId->get(null, collect())
+                ->groupBy(fn ($i) => $i->jenisLayanan?->name ?: ($i->purpose ?: 'Lainnya'))
+                ->map(fn ($x) => (int) $x->sum('jumlah'))->filter()->sortDesc();
+        } else {
+            // Sub bidang tanpa loket → daftar per jenis layanan (di-roll ke induk),
+            // hanya yang ada datanya, urut terbanyak.
+            $rows = $pemohon
+                ->groupBy(fn ($i) => $i->jenisLayanan?->parent?->name ?: $i->jenisLayanan?->name ?: ($i->purpose ?: 'Lainnya'))
+                ->map(fn ($g) => (int) $g->sum('jumlah'))->filter()->sortDesc()
+                ->map(fn ($total, $name) => ['name' => $name, 'total' => $total, 'jenis' => collect()])
+                ->values()->all();
+        }
 
         $bulan = [1 => 'JANUARI', 2 => 'FEBRUARI', 3 => 'MARET', 4 => 'APRIL', 5 => 'MEI', 6 => 'JUNI', 7 => 'JULI', 8 => 'AGUSTUS', 9 => 'SEPTEMBER', 10 => 'OKTOBER', 11 => 'NOVEMBER', 12 => 'DESEMBER'];
         $dlabel = fn (Carbon $d) => $d->day . ' ' . ($bulan[$d->month] ?? '') . ' ' . $d->year;
