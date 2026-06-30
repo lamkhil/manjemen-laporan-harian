@@ -248,6 +248,9 @@ export default function AktivitasPage() {
           <p className="page-sub mt-0.5">Catat aktivitas/pelayanan. Setiap entri otomatis masuk ke laporan tanggalnya.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+          <div className={showNotice ? 'relative rounded-lg ring-2 ring-emerald-400 ring-offset-2 ring-offset-white' : ''}>
+            {showNotice && <span className="pointer-events-none absolute inset-0 rounded-lg ring-2 ring-emerald-400 animate-ping opacity-40" />}
           <ActionGroup label="Aksi" icon="⚙️" items={[
             { label: 'Export Excel', icon: '⬇️', onClick: () => { setExp(e => ({ ...e, from: rekapFrom, to: rekapTo })); setShowExport(true) } },
             { label: 'Import Excel', icon: '⬆️', onClick: () => { setImportFile(null); setImportResult(null); setShowImport(true) } },
@@ -271,6 +274,26 @@ export default function AktivitasPage() {
               { label: 'Unduh Custom…', icon: '⚙️', onClick: () => { setCust(c => ({ ...c, from: today, to: today })); setShowCustom(true) } },
             ] : [])),
           ]} />
+          </div>
+          {showNotice && (
+            <div className="absolute right-0 top-full mt-3 z-50 w-80 max-w-[calc(100vw-2rem)]">
+              <div className="absolute -top-1.5 right-6 h-3 w-3 rotate-45 border-l border-t border-emerald-200 bg-emerald-50" />
+              <div className="overflow-hidden rounded-xl border border-emerald-200 bg-white shadow-xl">
+                <div className="flex items-center justify-between bg-emerald-50 px-4 py-2">
+                  <div className="text-sm font-semibold text-emerald-800">🖼️ Fitur baru: Kolase Laporan</div>
+                  <button onClick={dismissNotice} className="text-lg leading-none text-emerald-400 hover:text-emerald-700" aria-label="Tutup">×</button>
+                </div>
+                <div className="space-y-3 px-4 py-3">
+                  <p className="text-sm text-slate-600">Sekarang bikin <b>kolase laporan untuk grup WhatsApp</b> tinggal dari sini — tidak perlu ribet. Pilih <b>Unduh Dokumentasi</b> di menu ini.</p>
+                  <div className="flex items-center justify-end gap-2">
+                    <button onClick={dismissNotice} className="btn-ghost btn-sm">Nanti saja</button>
+                    <button onClick={() => { unduhDokumentasi(); dismissNotice() }} className="btn-primary btn-sm">Coba sekarang</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+          </div>
         </div>
       </div>
 
@@ -572,28 +595,6 @@ export default function AktivitasPage() {
           <p className="text-xs text-slate-400">Rekap selalu dalam lingkup sub bidang Anda.</p>
         </div>
       </Modal>
-
-      {/* Notice fitur baru: kolase laporan untuk grup WhatsApp (non-intrusif, sekali tampil) */}
-      {showNotice && (
-        <div className="fixed bottom-4 right-4 z-40 w-[20rem] max-w-[calc(100vw-2rem)]">
-          <div className="rounded-xl border border-emerald-200 bg-white shadow-lg overflow-hidden">
-            <div className="bg-emerald-50 px-4 py-2 flex items-center justify-between">
-              <div className="text-sm font-semibold text-emerald-800">🖼️ Fitur baru: Kolase Laporan</div>
-              <button onClick={dismissNotice} className="text-emerald-400 hover:text-emerald-700 leading-none text-lg" aria-label="Tutup">×</button>
-            </div>
-            <div className="px-4 py-3 space-y-3">
-              <p className="text-sm text-slate-600">
-                Sekarang bikin <b>kolase laporan untuk grup WhatsApp</b> tinggal dari sini — tidak perlu ribet.
-                Buka menu <b>Aksi → Unduh Dokumentasi</b>.
-              </p>
-              <div className="flex items-center justify-end gap-2">
-                <button onClick={dismissNotice} className="btn-ghost btn-sm">Nanti saja</button>
-                <button onClick={() => { unduhDokumentasi(); dismissNotice() }} className="btn-primary btn-sm">Coba sekarang</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
