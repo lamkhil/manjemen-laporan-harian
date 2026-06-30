@@ -23,6 +23,7 @@ class AktivitasController extends Controller
                 'subBidang:id,name',
                 'loket:id,name',
                 'jenisLayanan:id,name',
+                'petugas:id,name,nip',
                 'photos',
                 'report:id,user_id,bidang_id,report_date,title,status,violations_count',
                 'report.user:id,name',
@@ -93,7 +94,7 @@ class AktivitasController extends Controller
         $this->authorizeAccess($request, $aktivita);
 
         $aktivita->load([
-            'category', 'subBidang:id,name', 'loket:id,name', 'jenisLayanan:id,name', 'photos',
+            'category', 'subBidang:id,name', 'loket:id,name', 'jenisLayanan:id,name', 'petugas:id,name,nip', 'photos',
             'report:id,user_id,bidang_id,report_date,title,status,notes,time_start,time_end,violations_count',
             'report.user:id,name', 'report.bidang:id,name',
         ]);
@@ -106,6 +107,7 @@ class AktivitasController extends Controller
         $data = $request->validate([
             'category_id' => 'required|exists:categories,id',
             'report_date' => 'required|date',
+            'petugas_id' => 'nullable|exists:users,id',
             'bidang_id' => 'nullable|exists:bidangs,id',
             'time' => 'nullable|date_format:H:i',
             'location' => 'nullable|string|max:255',
@@ -179,13 +181,15 @@ class AktivitasController extends Controller
             'purpose', 'complaint', 'solution',
         ])->toArray();
         $itemData['report_id'] = $report->id;
+        // Petugas pelayanan: default ke user login bila tidak dipilih.
+        $itemData['petugas_id'] = $data['petugas_id'] ?? $user->id;
         $itemData['jumlah'] = $data['jumlah'] ?? 1;
         $itemData['sort_order'] = ($report->items()->max('sort_order') ?? 0) + 1;
 
         $item = ReportItem::create($itemData);
 
         return response()->json(
-            $item->load(['category', 'subBidang:id,name', 'loket:id,name', 'jenisLayanan:id,name', 'photos', 'report:id,report_date,bidang_id,violations_count', 'report.bidang:id,name']),
+            $item->load(['category', 'subBidang:id,name', 'loket:id,name', 'jenisLayanan:id,name', 'petugas:id,name,nip', 'photos', 'report:id,report_date,bidang_id,violations_count', 'report.bidang:id,name']),
             201
         );
     }
@@ -197,6 +201,7 @@ class AktivitasController extends Controller
         $data = $request->validate([
             'category_id' => 'sometimes|exists:categories,id',
             'report_date' => 'sometimes|date',
+            'petugas_id' => 'nullable|exists:users,id',
             'bidang_id' => 'nullable|exists:bidangs,id',
             'time' => 'nullable|date_format:H:i',
             'location' => 'nullable|string|max:255',
@@ -292,7 +297,7 @@ class AktivitasController extends Controller
         }
 
         $patch = collect($data)->only([
-            'time', 'location', 'notes', 'sub_bidang_id', 'loket_id', 'jenis_layanan_id',
+            'petugas_id', 'time', 'location', 'notes', 'sub_bidang_id', 'loket_id', 'jenis_layanan_id',
             'berkas_masuk', 'perlu_perbaikan', 'proses', 'selesai',
             'nib', 'applicant_name', 'gender', 'company', 'company_address', 'phone', 'email',
             'purpose', 'complaint', 'solution',
@@ -307,7 +312,7 @@ class AktivitasController extends Controller
         $aktivita->fill($patch)->save();
 
         return response()->json(
-            $aktivita->fresh()->load(['category', 'subBidang:id,name', 'loket:id,name', 'jenisLayanan:id,name', 'photos', 'report:id,report_date,bidang_id,violations_count', 'report.bidang:id,name'])
+            $aktivita->fresh()->load(['category', 'subBidang:id,name', 'loket:id,name', 'jenisLayanan:id,name', 'petugas:id,name,nip', 'photos', 'report:id,report_date,bidang_id,violations_count', 'report.bidang:id,name'])
         );
     }
 

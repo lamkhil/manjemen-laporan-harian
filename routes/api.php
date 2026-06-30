@@ -95,6 +95,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('lokets/{loket}', [LoketController::class, 'update']);
     Route::delete('lokets/{loket}', [LoketController::class, 'destroy']);
 
+    // Daftar petugas untuk dropdown input aktivitas (ter-scope ke unit user; semua role boleh).
+    Route::get('petugas', [UserController::class, 'petugas']);
     Route::get('users', [UserController::class, 'index']);
     Route::post('users', [UserController::class, 'store']);
     Route::patch('users/{user}', [UserController::class, 'update']);

@@ -10,6 +10,7 @@ import Select from '../components/Select'
 function emptyForm(me) {
   return {
     report_date: new Date().toISOString().slice(0, 10),
+    petugas_id: me?.id || '',
     category_id: '',
     time: '',
     location: '',
@@ -52,6 +53,8 @@ export default function AktivitasEditPage() {
   const [subBidangs, setSubBidangs] = useState([])
   const [lokets, setLokets] = useState([])
   const [jenisLayanans, setJenisLayanans] = useState([])
+  // Diawali dengan user login agar petugas default langsung tampil (sebelum /petugas dimuat).
+  const [petugas, setPetugas] = useState(me?.id ? [{ id: me.id, name: me.name, nip: me.nip }] : [])
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -66,14 +69,15 @@ export default function AktivitasEditPage() {
   const canManageMaster = ['admin', 'koordinator_bidang', 'koordinator_subbidang'].includes(me?.role)
 
   async function loadMaster() {
-    const [a, b, c, d, e] = await Promise.all([
+    const [a, b, c, d, e, f] = await Promise.all([
       api.get('/categories', { params: { active_only: 1 } }),
       api.get('/sub-bidangs', { params: { active_only: 1 } }),
       api.get('/lokets', { params: { active_only: 1 } }),
       api.get('/jenis-layanans', { params: { active_only: 1 } }),
       api.get('/bidangs', { params: { active_only: 1 } }),
+      api.get('/petugas'),
     ])
-    setCategories(a.data); setSubBidangs(b.data); setLokets(c.data); setJenisLayanans(d.data); setBidangs(e.data)
+    setCategories(a.data); setSubBidangs(b.data); setLokets(c.data); setJenisLayanans(d.data); setBidangs(e.data); setPetugas(f.data)
     // Kategori default ke kategori GLOBAL pertama (selalu valid lintas unit).
     if (isNew) {
       const firstGlobal = a.data.find((c) => (c.scope_level || 'global') === 'global') || a.data[0]
@@ -94,6 +98,7 @@ export default function AktivitasEditPage() {
       setItem(data)
       setForm({
         report_date: (data.report?.report_date || '').slice(0, 10),
+        petugas_id: data.petugas_id || me?.id || '',
         category_id: data.category_id || '',
         time: (data.time || '').slice(0, 5),
         location: data.location || '',
@@ -380,6 +385,12 @@ export default function AktivitasEditPage() {
           <div>
             <label className="label">Waktu<Opt /></label>
             <input type="time" className="input" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} />
+          </div>
+          <div>
+            <label className="label">Petugas Pelayanan<Opt /></label>
+            <Select value={form.petugas_id || ''} placeholder={petugas.length ? '— Pilih petugas —' : 'Memuat…'} searchable clearable
+              options={petugas.map(p => ({ value: p.id, label: `${p.name}${p.nip ? ' — ' + p.nip : ''}` }))}
+              onChange={(v) => setForm({ ...form, petugas_id: v })} />
           </div>
           {isViolation && (
             <div>

@@ -35,6 +35,38 @@ class UserController extends Controller
         return response()->json($q->paginate((int) $request->integer('per_page', 25)));
     }
 
+    /**
+     * Daftar petugas untuk dipilih saat input aktivitas (boleh diakses semua user,
+     * termasuk staff). Cakupan mengikuti penempatan unit user:
+     * admin → semua; punya sub-bidang → petugas sub-bidang sama; punya bidang →
+     * petugas bidang sama; selain itu → hanya dirinya. Pencarian by nama/NIP.
+     */
+    public function petugas(Request $request): JsonResponse
+    {
+        $me = $request->user();
+
+        $q = User::query()
+            ->select('id', 'name', 'nip', 'bidang_id', 'default_sub_bidang_id')
+            ->orderBy('name');
+
+        if (! $me->isAdmin()) {
+            if ($me->default_sub_bidang_id) {
+                $q->where('default_sub_bidang_id', $me->default_sub_bidang_id);
+            } elseif ($me->bidang_id) {
+                $q->where('bidang_id', $me->bidang_id);
+            } else {
+                $q->where('id', $me->id);
+            }
+        }
+
+        if ($s = $request->string('search')->toString()) {
+            $q->where(fn ($w) => $w->where('name', 'ilike', "%$s%")
+                ->orWhere('nip', 'ilike', "%$s%"));
+        }
+
+        return response()->json($q->limit(500)->get());
+    }
+
     public function store(Request $request): JsonResponse
     {
         $this->authorizeManageMaster($request);

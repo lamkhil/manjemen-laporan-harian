@@ -10,6 +10,7 @@ class ReportItem extends Model
 {
     protected $fillable = [
         'report_id',
+        'petugas_id',
         'category_id',
         'sub_bidang_id',
         'loket_id',
@@ -49,6 +50,11 @@ class ReportItem extends Model
     public function report(): BelongsTo
     {
         return $this->belongsTo(Report::class);
+    }
+
+    public function petugas(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'petugas_id');
     }
 
     public function category(): BelongsTo

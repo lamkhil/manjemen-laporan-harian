@@ -311,6 +311,7 @@ export default function AktivitasPage() {
                 <th className="p-2 text-left">Pemohon / Lokasi</th>
                 <th className="p-2 text-left">Detail</th>
                 <th className="p-2 text-left w-40">Foto</th>
+                <th className="p-2 text-left">Petugas</th>
                 <th className="p-2 text-left">Pembuat</th>
                 <th className="p-2"></th>
               </tr>
@@ -369,6 +370,7 @@ export default function AktivitasPage() {
                         </div>
                       ) : <span className="text-xs text-slate-400">—</span>}
                     </td>
+                    <td className="p-2 text-xs text-slate-600">{it.petugas?.name || <span className="text-slate-300">—</span>}</td>
                     <td className="p-2 text-xs text-slate-500">{it.report?.user?.name}</td>
                     <td className="p-2 text-right whitespace-nowrap text-xs">
                       <Link to={`/aktivitas/${it.id}`} className="text-brand-600 mr-3">Edit</Link>
