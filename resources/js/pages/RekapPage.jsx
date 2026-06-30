@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api } from '../api/client'
 import { getStoredUser } from '../api/auth'
-import { downloadFile } from '../api/download'
+import { downloadFile, openPdfPreview } from '../api/download'
 import { useCachedData } from '../lib/useCachedData'
 import { notify } from '../lib/toast'
 import Skeleton, { StatCardSkeleton } from '../components/Skeleton'
@@ -83,6 +83,9 @@ export default function RekapPage() {
   const suffix = from === to ? from : `${from}-sd-${to}`
   const exportRingkas = () => downloadFile(`/reports-rekap/pdf?from=${from}&to=${to}`, `rekap-${suffix}.pdf`).catch((e) => notify(e.message || 'Gagal mengunduh ringkasan.', 'error'))
   const exportDetail = () => downloadFile(`/aktivitas/export?from=${from}&to=${to}&all=1`, `aktivitas-${suffix}.xlsx`).catch((e) => notify(e.message || 'Gagal mengunduh detail.', 'error'))
+  // PDF gabungan seluruh kategori (semua section dalam satu file).
+  const previewSemua = () => openPdfPreview(`/reports-rekap/semua/preview?from=${from}&to=${to}`).catch((e) => notify(e.message || 'Gagal memuat pratinjau.', 'error'))
+  const exportSemua = () => downloadFile(`/reports-rekap/semua/pdf?from=${from}&to=${to}`, `rekap-semua-${suffix}.pdf`).catch((e) => notify(e.message || 'Gagal mengunduh PDF gabungan.', 'error'))
 
   const { data, loading } = useCachedData(
     `rekap:summary:${from}:${to}:${user?.role || ''}`,
@@ -101,6 +104,8 @@ export default function RekapPage() {
           <p className="text-sm text-slate-500">Ringkasan angka dan seluruh laporan per periode dalam satu halaman.</p>
         </div>
         <ActionGroup label="Export" icon="⬇️" items={[
+          { label: 'Pratinjau Semua (PDF Gabungan)', icon: '👁️', onClick: previewSemua },
+          { label: 'Unduh Semua (PDF Gabungan)', icon: '📚', onClick: exportSemua },
           { label: 'Ringkas (PDF rekap)', icon: '📋', onClick: exportRingkas },
           { label: 'Detail (Excel)', icon: '🧾', onClick: exportDetail },
         ]} />
@@ -149,17 +154,11 @@ export default function RekapPage() {
         </>
       )}
 
-      {/* Semua laporan ditumpuk, berbagi satu filter periode di atas */}
+      {/* Semua laporan ditumpuk, berbagi satu filter periode di atas.
+          Urutan: SPP → Pengunjung MPP (Kehadiran) → Klinik → Online → Verifikasi → Penanaman. */}
       <div className="pt-2 border-t border-slate-200" />
-      <KehadiranSection from={from} to={to} />
       <PengunjungSppSection from={from} to={to} />
-      <DailyCountSection
-        from={from} to={to}
-        title="Pengunjung Online MPP" base="/reports-rekap/pengunjung-online"
-        fileBase="pengunjung-online" cacheKey="pengunjung-online"
-        caption="Daftar Jumlah Pengunjung Online MPP"
-        emptyText="Tidak ada data pengunjung online MPP pada periode ini."
-      />
+      <KehadiranSection from={from} to={to} />
       <DailyCountSection
         from={from} to={to}
         title="Pengunjung Klinik Investasi" base="/reports-rekap/klinik-investasi"
@@ -167,8 +166,15 @@ export default function RekapPage() {
         caption="Daftar Jumlah Pengunjung Klinik Investasi"
         emptyText="Tidak ada data pengunjung Klinik Investasi pada periode ini."
       />
-      <PenanamanModalSection from={from} to={to} />
+      <DailyCountSection
+        from={from} to={to}
+        title="Pengunjung Online MPP" base="/reports-rekap/pengunjung-online"
+        fileBase="pengunjung-online" cacheKey="pengunjung-online"
+        caption="Daftar Jumlah Pengunjung Online MPP"
+        emptyText="Tidak ada data pengunjung online MPP pada periode ini."
+      />
       <VerifikasiTeknisSection from={from} to={to} />
+      <PenanamanModalSection from={from} to={to} />
     </div>
   )
 }

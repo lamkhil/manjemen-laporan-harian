@@ -12,7 +12,7 @@
       <tr>
         <th class="l">Jenis Layanan</th>
         <th style="width:80px;">Berkas Masuk</th>
-        @if($cols['perlu_perbaikan'])<th style="width:80px;">Perlu Perbaikan</th>@endif
+        @if($cols['perlu_perbaikan'] ?? false)<th style="width:80px;">Perlu Perbaikan</th>@endif
         <th style="width:70px;">Proses</th>
         <th style="width:70px;">Selesai</th>
         @if($showKet)<th class="l">Keterangan</th>@endif
@@ -23,7 +23,7 @@
         <tr>
           <td class="l">{{ $r['name'] }}</td>
           <td>{{ $r['berkas_masuk'] }}</td>
-          @if($cols['perlu_perbaikan'])<td>{{ $r['perlu_perbaikan'] }}</td>@endif
+          @if($cols['perlu_perbaikan'] ?? false)<td>{{ $r['perlu_perbaikan'] }}</td>@endif
           <td>{{ $r['proses'] }}</td>
           <td>{{ $r['selesai'] }}</td>
           @if($showKet)<td class="l">{{ $r['keterangan'] ?? '' }}</td>@endif
@@ -34,7 +34,7 @@
       <tr class="tot">
         <td class="l">Jumlah</td>
         <td>{{ $tBm }}</td>
-        @if($cols['perlu_perbaikan'])<td>{{ $tPrb }}</td>@endif
+        @if($cols['perlu_perbaikan'] ?? false)<td>{{ $tPrb }}</td>@endif
         <td>{{ $tPr }}</td>
         <td>{{ $tSl }}</td>
         @if($showKet)<td class="l"></td>@endif

@@ -205,6 +205,45 @@ class ReportPdfController extends Controller
         return $pdf->stream($name);
     }
 
+    /**
+     * Rekap Semua: gabungan PDF seluruh kategori dalam satu file (satu render dompdf).
+     * Urutan: Pengunjung SPP, Pengunjung MPP (Kehadiran), Klinik Investasi,
+     * Pengunjung Online MPP, Verifikasi Teknis, Penanaman Modal.
+     */
+    public function rekapSemuaPreview(Request $request): Response
+    {
+        return response()->view('pdf.rekap_semua', $this->rekapSemuaPayload($request));
+    }
+
+    public function rekapSemuaDownload(Request $request): Response
+    {
+        $data = $this->rekapSemuaPayload($request);
+        $pdf = Pdf::loadView('pdf.rekap_semua', $data)
+            ->setPaper('a4', 'landscape')
+            ->setOption(['isHtml5ParserEnabled' => true, 'isRemoteEnabled' => true, 'dpi' => 110]);
+
+        $from = $request->query('from');
+        $to = $request->query('to');
+        $name = ($from && $from === $to) ? "rekap-semua-$from.pdf" : "rekap-semua-$from-sd-$to.pdf";
+
+        return $pdf->stream($name);
+    }
+
+    protected function rekapSemuaPayload(Request $request): array
+    {
+        $spp = $this->pengunjungSppPayload($request);
+
+        return [
+            'range_label' => $spp['range_label'] ?? '',
+            'spp' => $spp,
+            'kehadiran' => $this->kehadiranPayload($request),
+            'klinik' => $this->klinikInvestasiPayload($request),
+            'online' => $this->pengunjungOnlinePayload($request),
+            'verifikasi' => $this->rekapVerifikasiPayload($request),
+            'penanaman' => $this->penanamanModalListPayload($request),
+        ];
+    }
+
     public function rekapVerifikasiData(Request $request)
     {
         return response()->json($this->rekapVerifikasiPayload($request));
@@ -336,8 +375,80 @@ class ReportPdfController extends Controller
     }
 
     /**
+     * Jenis layanan "Pengunjung MPP" yang angkanya ditarik langsung dari data
+     * loket sub bidang terkait (bukan dari input manual kategori kehadiran).
+     * exclude = nama loket yang TIDAK dihitung sebagai pengunjung (kanal jarak jauh).
+     *
+     * @var array<int,array{jl:string,sub_like:string,exclude:array<int,string>}>
+     */
+    private const KEHADIRAN_LOKET_SOURCES = [
+        ['jl' => 'KLINIK INVESTASI', 'sub_like' => '%Klinik Investasi%', 'exclude' => []],
+        ['jl' => 'PTSP SURABAYA PUSAT', 'sub_like' => 'SPP Pusat', 'exclude' => ['Telepon Masuk', 'Telepon Keluar', 'Hub Pemohon via WA']],
+    ];
+
+    /**
+     * Bangun satu grup baris kehadiran (induk + anak per loket) dari data loket
+     * sebuah sub bidang. Bentuk kembalian sama dengan grup di kehadiranPayload.
+     * Hanya item ber-loket aktif (selain yang dikecualikan) yang dihitung; item
+     * tanpa loket otomatis tidak ikut.
+     *
+     * @param  array{jl:string,sub_like:string,exclude:array<int,string>}  $src
+     * @return array{name:string,sort:int,days:array<string,int>,total:int,children:array}|null
+     */
+    protected function kehadiranLoketGroup(array $src, int $sort, Carbon $from, Carbon $to): ?array
+    {
+        $sub = SubBidang::with(['lokets' => fn($q) => $q->where('is_active', true)->orderBy('sort_order')->orderBy('name')])
+            ->where('name', 'like', $src['sub_like'])
+            ->first();
+        if (! $sub) {
+            return null;
+        }
+
+        $exclude = collect($src['exclude'])->map(fn($n) => mb_strtolower(trim($n)))->all();
+        $lokets = $sub->lokets->reject(fn($l) => in_array(mb_strtolower(trim($l->name)), $exclude, true))->values();
+        $sortOf = $lokets->mapWithKeys(fn($l) => [$l->id => $l->sort_order ?? 9999]);
+
+        $items = ReportItem::query()
+            ->where('sub_bidang_id', $sub->id)
+            ->whereIn('loket_id', $lokets->pluck('id'))
+            ->whereHas('report', fn($q) => $q->whereBetween('report_date', [$from->toDateString(), $to->toDateString()]))
+            ->with(['report:id,report_date', 'loket:id,name'])
+            ->get();
+
+        $dateOf = fn($i) => $i->report?->report_date instanceof Carbon
+            ? $i->report->report_date->toDateString()
+            : substr((string) $i->report?->report_date, 0, 10);
+
+        $days = [];
+        $total = 0;
+        $children = [];
+        foreach ($items as $it) {
+            $dk = $dateOf($it);
+            if (! $dk) {
+                continue;
+            }
+            $qty = (int) $it->jumlah;
+            $days[$dk] = ($days[$dk] ?? 0) + $qty;
+            $total += $qty;
+
+            $lid = $it->loket_id;
+            if ($lid) {
+                if (! isset($children[$lid])) {
+                    $children[$lid] = ['name' => $it->loket?->name ?? '—', 'sort' => $sortOf[$lid] ?? 9999, 'days' => [], 'total' => 0];
+                }
+                $children[$lid]['days'][$dk] = ($children[$lid]['days'][$dk] ?? 0) + $qty;
+                $children[$lid]['total'] += $qty;
+            }
+        }
+
+        return ['name' => $src['jl'], 'sort' => $sort, 'days' => $days, 'total' => $total, 'children' => $children];
+    }
+
+    /**
      * Rekapan Harian Kehadiran Pemohon MPP: pivot baris = jenis layanan (induk +
      * rincian anak), kolom = tanggal yang ada datanya, nilai = SUM(jumlah).
+     * Baris KLINIK INVESTASI & PTSP SURABAYA PUSAT ditarik dari loket sub bidang
+     * terkait (lihat KEHADIRAN_LOKET_SOURCES), bukan dari input manual kategori ini.
      */
     protected function kehadiranPayload(Request $request): array
     {
@@ -345,8 +456,21 @@ class ReportPdfController extends Controller
         $from = $request->date('from') ?: Carbon::today();
         $to = $request->date('to') ?: $from;
 
+        // Jenis layanan yang sumbernya dipindah ke data loket sub bidang: item
+        // manualnya di kategori kehadiran diabaikan agar tidak dobel dengan loket.
+        $catKehId = \App\Models\Category::where('slug', 'kehadiran-pemohon-mpp')->value('id');
+        $srcNames = array_column(self::KEHADIRAN_LOKET_SOURCES, 'jl');
+        $srcParents = \App\Models\JenisLayanan::where('category_id', $catKehId)
+            ->whereNull('parent_id')
+            ->whereIn('name', $srcNames)
+            ->get(['id', 'name', 'sort_order']);
+        $excludeJlIds = \App\Models\JenisLayanan::whereIn('id', $srcParents->pluck('id'))
+            ->orWhereIn('parent_id', $srcParents->pluck('id'))
+            ->pluck('id')->all();
+
         $items = ReportItem::query()
             ->whereHas('category', fn($q) => $q->where('slug', 'kehadiran-pemohon-mpp'))
+            ->when($excludeJlIds, fn($q) => $q->whereNotIn('jenis_layanan_id', $excludeJlIds))
             ->whereHas('report', fn($q) => $q->whereBetween('report_date', [$from->toDateString(), $to->toDateString()]))
             ->with([
                 'report:id,report_date',
@@ -358,9 +482,6 @@ class ReportPdfController extends Controller
         $dateOf = fn($i) => $i->report?->report_date instanceof Carbon
             ? $i->report->report_date->toDateString()
             : substr((string) $i->report?->report_date, 0, 10);
-
-        // Kolom tanggal — hanya hari yang ada datanya, urut menaik.
-        $dateKeys = $items->map($dateOf)->filter()->unique()->sort()->values();
 
         $bulan = [
             1 => 'Januari',
@@ -385,11 +506,6 @@ class ReportPdfController extends Controller
             'Friday' => 'Jum',
             'Saturday' => 'Sab',
         ];
-
-        $days = $dateKeys->map(function ($ds) use ($hariShort) {
-            $d = Carbon::parse($ds);
-            return ['date' => $ds, 'label' => (string) $d->day, 'dow' => $hariShort[$d->format('l')] ?? ''];
-        })->values();
 
         // Kelompokkan induk → anak.
         $groups = [];
@@ -417,6 +533,43 @@ class ReportPdfController extends Controller
                 $groups[$pid]['children'][$cid]['total'] += $qty;
             }
         }
+
+        // Sisipkan baris yang ditarik dari loket sub bidang (Klinik Investasi & PTSP Pusat).
+        foreach (self::KEHADIRAN_LOKET_SOURCES as $src) {
+            $parent = $srcParents->firstWhere('name', $src['jl']);
+            $group = $this->kehadiranLoketGroup($src, (int) ($parent?->sort_order ?? 9999), $from, $to);
+            if ($group) {
+                $groups['loket-' . $src['jl']] = $group;
+            }
+        }
+
+        // Induk yang punya anak: totalnya = JUMLAH ANAK. Angka yang diinput langsung
+        // pada induk adalah total/rekap dari anak-anaknya, jadi tidak dihitung lagi
+        // (kalau dijumlah dengan anak akan dobel). Induk tanpa anak tetap pakai
+        // angkanya sendiri. Untuk grup loket ini idempoten (induk sudah = Σ anak).
+        foreach ($groups as &$g) {
+            if (! empty($g['children'])) {
+                $sumDays = [];
+                $sumTotal = 0;
+                foreach ($g['children'] as $c) {
+                    foreach ($c['days'] as $dk => $v) {
+                        $sumDays[$dk] = ($sumDays[$dk] ?? 0) + $v;
+                    }
+                    $sumTotal += $c['total'];
+                }
+                $g['days'] = $sumDays;
+                $g['total'] = $sumTotal;
+            }
+        }
+        unset($g);
+
+        // Kolom tanggal = union hari yang ada datanya (kehadiran + loket), urut menaik.
+        $dateKeys = collect($groups)->flatMap(fn($g) => array_keys($g['days']))
+            ->filter()->unique()->sort()->values();
+        $days = $dateKeys->map(function ($ds) use ($hariShort) {
+            $d = Carbon::parse($ds);
+            return ['date' => $ds, 'label' => (string) $d->day, 'dow' => $hariShort[$d->format('l')] ?? ''];
+        })->values();
 
         uasort($groups, fn($a, $b) => [$a['sort'], $a['name']] <=> [$b['sort'], $b['name']]);
 
