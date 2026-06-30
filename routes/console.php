@@ -13,3 +13,15 @@ Schedule::command('sync:sipintar')
     ->everyThreeHours()
     ->withoutOverlapping()
     ->runInBackground();
+
+// Sinkronisasi pengunjung Website dari SSO DPMPTSP tiap 3 jam (pivot per tanggal).
+Schedule::command('sync:website')
+    ->everyThreeHours()
+    ->withoutOverlapping()
+    ->runInBackground();
+
+// Sinkronisasi percakapan TAKON SOBAT dari Mekari Qontak tiap 3 jam (pivot per tanggal).
+Schedule::command('sync:takon')
+    ->everyThreeHours()
+    ->withoutOverlapping()
+    ->runInBackground();

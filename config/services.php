@@ -53,4 +53,14 @@ return [
         'lokasi' => env('DPMPTSP_SSO_LOKASI', 'Surabaya'),
     ],
 
+    // Mekari Qontak Omnichannel — sumber data percakapan TAKON SOBAT (WhatsApp).
+    // Token bertipe Bearer (berlaku ~1 tahun). Kosongkan untuk menonaktifkan.
+    'qontak' => [
+        'token' => env('QONTAK_API_TOKEN'),
+        'base_url' => env('QONTAK_BASE_URL', 'https://service-chat.qontak.com/api/open/v1'),
+        // Channel sumber TAKON SOBAT. Kosong = SEMUA channel Mekari digabung.
+        // Isi (mis. "wa_cloud") jika ingin membatasi ke satu channel saja.
+        'takon_channel' => env('QONTAK_TAKON_CHANNEL', ''),
+    ],
+
 ];

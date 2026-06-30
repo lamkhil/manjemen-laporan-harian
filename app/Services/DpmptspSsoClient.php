@@ -54,6 +54,44 @@ class DpmptspSsoClient
     }
 
     /**
+     * Ambil jumlah pengunjung Website per tanggal pada rentang [awal, akhir].
+     *
+     * Server bisa mengembalikan beberapa tipe per tanggal (mis. PROFIL & VirtualMPP).
+     * Beri $tipe untuk memfilter satu kanal saja; jika null seluruh tipe digabung.
+     * Baris dengan tanggal sama tetap dijumlahkan agar hasilnya satu nilai per tanggal.
+     *
+     * @return array<int,array{tanggal:string,jumlah:int}> Baris harian terurut tanggal.
+     */
+    public function pengunjung(Carbon $awal, Carbon $akhir, ?string $tipe = null): array
+    {
+        $body = [
+            'awal' => $awal->toDateString(),
+            'akhir' => $akhir->toDateString(),
+            'pelayanan' => $this->config['pelayanan'],
+        ];
+        if ($tipe !== null && $tipe !== '') {
+            $body['tipe'] = $tipe;
+        }
+
+        $payload = $this->post((string) $this->config['pengunjung_url'], $body);
+
+        return collect($payload['data'] ?? [])
+            ->map(fn ($row) => [
+                'tanggal' => substr((string) ($row['tanggal'] ?? ''), 0, 10),
+                'jumlah' => (int) ($row['jumlah'] ?? 0),
+            ])
+            ->filter(fn ($row) => $row['tanggal'] !== '')
+            ->groupBy('tanggal')
+            ->map(fn ($group, $tanggal) => [
+                'tanggal' => $tanggal,
+                'jumlah' => (int) $group->sum('jumlah'),
+            ])
+            ->sortKeys()
+            ->values()
+            ->all();
+    }
+
+    /**
      * POST ber-header autentikasi SSO; mengembalikan body JSON terdekode.
      *
      * @param  array<string,mixed>  $body
