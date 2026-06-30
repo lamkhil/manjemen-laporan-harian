@@ -281,10 +281,25 @@ export default function AktivitasEditPage() {
     setBusyMsg('Menyimpan aktivitas…')
     const ctx = { date: form.report_date, bidang_id: form.bidang_id, sub_bidang_id: form.sub_bidang_id, loket_id: form.loket_id }
     try {
+      // Hanya simpan field yang TAMPIL untuk kategori terpilih. Field yang tidak
+      // terlihat dikosongkan (null) agar pindah kategori tidak menyisakan data
+      // kolom lama (mis. isi kategori A lalu pindah → kolom khusus A ikut bersih).
+      const keep = new Set()
+      if (isCountOnly) ['jenis_layanan_id', 'jumlah', 'notes'].forEach(k => keep.add(k))
+      else if (isPerizinan) ['jenis_layanan_id', 'berkas_masuk', 'perlu_perbaikan', 'proses', 'selesai', 'notes'].forEach(k => keep.add(k))
+      else if (isService) ['jenis_layanan_id', 'loket_id', 'location', 'purpose', 'nib', 'applicant_name', 'jumlah', 'gender', 'company', 'phone', 'email', 'company_address', 'complaint', 'solution'].forEach(k => keep.add(k))
+      else ['location', 'notes'].forEach(k => keep.add(k))
+
+      const conditional = ['jenis_layanan_id', 'loket_id', 'location', 'notes', 'berkas_masuk', 'perlu_perbaikan', 'proses', 'selesai', 'nib', 'applicant_name', 'gender', 'company', 'company_address', 'phone', 'email', 'purpose', 'complaint', 'solution']
+
       const payload = { ...form }
+      conditional.forEach(k => { if (!keep.has(k)) payload[k] = null })
       Object.keys(payload).forEach(k => { if (payload[k] === '') payload[k] = null })
       if (!payload.time) delete payload.time
-      payload.jumlah = Math.max(1, +payload.jumlah || 1)
+      // jumlah hanya relevan untuk count-only & service; selain itu kembali ke 1 (kolom NOT NULL).
+      payload.jumlah = keep.has('jumlah') ? Math.max(1, +form.jumlah || 1) : 1
+      // violations_count (level laporan) hanya untuk kategori pelanggaran.
+      payload.violations_count = isViolation ? (+form.violations_count || 0) : 0
 
       let targetId = id
       if (isNew) {
