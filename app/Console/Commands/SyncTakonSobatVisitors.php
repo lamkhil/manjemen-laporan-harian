@@ -63,23 +63,24 @@ class SyncTakonSobatVisitors extends Command
             return self::FAILURE;
         }
 
-        // TAKON SOBAT bernaung di sub bidang "Umum & Kepegawaian" (unit Sekretariat),
-        // pemilik & petugas = akun acuan (DEVA, id 129) — mengikuti contoh entri manual.
+        // TAKON SOBAT bernaung di sub bidang "Umum & Kepegawaian" (unit Sekretariat).
+        // Pembuat laporan = akun admin (sistem); petugas pelayanan = DEVA (id 129).
         $sub = SubBidang::where('name', 'Umum & Kepegawaian')->first();
         if (! $sub) {
             $this->error('Sub bidang "Umum & Kepegawaian" tidak ditemukan.');
 
             return self::FAILURE;
         }
-        $owner = User::find(129)
-            ?? User::where('default_sub_bidang_id', $sub->id)->orderBy('id')->first()
-            ?? User::where('role', 'admin')->orderBy('id')->first();
-        if (! $owner) {
-            $this->error('Tidak ada user untuk dijadikan pemilik laporan otomatis.');
+        $systemUser = User::where('role', 'admin')->orderBy('id')->first() ?? User::orderBy('id')->first();
+        if (! $systemUser) {
+            $this->error('Tidak ada user untuk dijadikan pembuat laporan otomatis.');
 
             return self::FAILURE;
         }
-        $petugasId = $owner->id;
+        $petugas = User::find(129)
+            ?? User::where('default_sub_bidang_id', $sub->id)->orderBy('id')->first()
+            ?? $systemUser;
+        $petugasId = $petugas->id;
         $bidangId = $sub->bidang_id;
 
         $channel = (string) config('services.qontak.takon_channel', '');
@@ -110,7 +111,7 @@ class SyncTakonSobatVisitors extends Command
 
         $touched = 0;
         $collapsed = 0;
-        DB::transaction(function () use ($rows, $category, $jenisLayanan, $owner, $petugasId, $sub, $bidangId, $byDate, $labels, &$touched, &$collapsed) {
+        DB::transaction(function () use ($rows, $category, $jenisLayanan, $systemUser, $petugasId, $sub, $bidangId, $byDate, $labels, &$touched, &$collapsed) {
             foreach ($rows as $row) {
                 // Notes rincian per layanan hanya untuk tanggal yang datanya terjangkau
                 // API (beberapa hari terakhir); selain itu null → jangan timpa notes lama.
@@ -158,7 +159,7 @@ class SyncTakonSobatVisitors extends Command
                 $report = $reportIds->isNotEmpty()
                     ? Report::find($reportIds->first())
                     : Report::create([
-                        'user_id' => $owner->id,
+                        'user_id' => $systemUser->id,
                         'bidang_id' => $bidangId,
                         'category_id' => $category->id,
                         'title' => 'REKAP PENGUNJUNG ONLINE MPP',
