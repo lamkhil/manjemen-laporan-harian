@@ -119,46 +119,15 @@ class SyncTakonSobatVisitors extends Command
                     ? $this->buildNotes($byDate[$row['tanggal']], $labels)
                     : null;
 
-                // Satu tanggal bisa punya beberapa laporan (tiap user buat sendiri).
-                // Rekap menjumlahkan item per kategori lintas laporan, jadi TAKON SOBAT
-                // wajib persis satu item per tanggal agar tidak terhitung ganda.
-                $reportIds = Report::where('category_id', $category->id)
+                // Laporan tujuan: kategori online-mpp, tanggal ini, UNIT SEKRETARIAT.
+                // TAKON harus bernaung di unit Sekretariat (bukan menempel ke laporan
+                // PTSP) agar muncul di rekap per-unit yang benar.
+                $target = Report::where('category_id', $category->id)
                     ->whereDate('report_date', $row['tanggal'])
-                    ->pluck('id');
-
-                $items = $reportIds->isEmpty()
-                    ? collect()
-                    : ReportItem::where('jenis_layanan_id', $jenisLayanan->id)
-                        ->whereIn('report_id', $reportIds)
-                        ->orderBy('id')
-                        ->get();
-
-                if ($items->isNotEmpty()) {
-                    $keep = $items->first();
-                    $patch = [
-                        'category_id' => $category->id,
-                        'jumlah' => $row['jumlah'],
-                        'sort_order' => $jenisLayanan->sort_order,
-                        'sub_bidang_id' => $sub->id,
-                        'petugas_id' => $petugasId,
-                    ];
-                    if ($notes !== null) {
-                        $patch['notes'] = $notes;
-                    }
-                    $keep->update($patch);
-                    $extra = $items->slice(1);
-                    if ($extra->isNotEmpty()) {
-                        ReportItem::whereIn('id', $extra->pluck('id'))->delete();
-                        $collapsed += $extra->count();
-                    }
-                    $touched++;
-
-                    continue;
-                }
-
-                $report = $reportIds->isNotEmpty()
-                    ? Report::find($reportIds->first())
-                    : Report::create([
+                    ->where('bidang_id', $bidangId)
+                    ->where('user_id', $systemUser->id)
+                    ->first()
+                    ?? Report::create([
                         'user_id' => $systemUser->id,
                         'bidang_id' => $bidangId,
                         'category_id' => $category->id,
@@ -167,16 +136,38 @@ class SyncTakonSobatVisitors extends Command
                         'status' => 'final',
                     ]);
 
-                ReportItem::create([
-                    'report_id' => $report->id,
-                    'jenis_layanan_id' => $jenisLayanan->id,
+                // Semua item TAKON utk tanggal ini (lintas SEMUA laporan kategori-6),
+                // untuk di-reparent ke laporan Sekretariat + jaga 1 item/tanggal.
+                $reportIds = Report::where('category_id', $category->id)
+                    ->whereDate('report_date', $row['tanggal'])
+                    ->pluck('id');
+                $items = ReportItem::where('jenis_layanan_id', $jenisLayanan->id)
+                    ->whereIn('report_id', $reportIds)
+                    ->orderBy('id')
+                    ->get();
+
+                $patch = [
+                    'report_id' => $target->id,
                     'category_id' => $category->id,
                     'jumlah' => $row['jumlah'],
                     'sort_order' => $jenisLayanan->sort_order,
                     'sub_bidang_id' => $sub->id,
                     'petugas_id' => $petugasId,
-                    'notes' => $notes,
-                ]);
+                ];
+                if ($notes !== null) {
+                    $patch['notes'] = $notes;
+                }
+
+                if ($items->isNotEmpty()) {
+                    $items->first()->update($patch); // reparent ke laporan Sekretariat + perbarui
+                    $extra = $items->slice(1);
+                    if ($extra->isNotEmpty()) {
+                        ReportItem::whereIn('id', $extra->pluck('id'))->delete();
+                        $collapsed += $extra->count();
+                    }
+                } else {
+                    ReportItem::create(array_merge($patch, ['jenis_layanan_id' => $jenisLayanan->id]));
+                }
                 $touched++;
             }
         });
