@@ -251,7 +251,8 @@ export default function AktivitasPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-          <div className={showNotice ? 'relative rounded-lg ring-2 ring-emerald-400 ring-offset-2 ring-offset-white' : ''}>
+          <div className={showNotice ? 'relative rounded-lg ring-2 ring-emerald-400 ring-offset-2 ring-offset-white' : ''}
+            onClickCapture={() => { if (showNotice) dismissNotice() }}>
             {showNotice && <span className="pointer-events-none absolute inset-0 rounded-lg ring-2 ring-emerald-400 animate-ping opacity-40" />}
           <ActionGroup label="Aksi" icon="⚙️" items={[
             { label: 'Export Excel', icon: '⬇️', onClick: () => { setExp(e => ({ ...e, from: rekapFrom, to: rekapTo })); setShowExport(true) } },
