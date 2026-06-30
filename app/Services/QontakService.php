@@ -83,6 +83,86 @@ class QontakService
     }
 
     /**
+     * Rekap percakapan terbaru per tanggal, dikelompokkan menurut TAG TERAKHIR
+     * tiap room (1 room = 1 layanan). Dipakai untuk menyusun rincian notes
+     * Takon Sobat. Paginasi cursor dari yang terbaru; berhenti saat cursor habis
+     * atau sudah melewati $maxPages (hanya menjangkau beberapa hari terakhir).
+     *
+     * @return array<string,array{breakdown:array<string,int>,untagged:int,total:int}>
+     *         Key = tanggal Y-m-d (UTC, sama seperti created_at API & DB attendance).
+     */
+    public function recentRoomsByDateLastTag(?string $targetChannel = 'wa_cloud', int $maxPages = 10): array
+    {
+        if (! $this->isConfigured()) {
+            return [];
+        }
+
+        $byDate = [];
+        $seen = [];
+        $cursor = null;
+
+        for ($page = 0; $page < $maxPages; $page++) {
+            $params = ['limit' => 100];
+            if ($targetChannel) {
+                $params['channel'] = $targetChannel;
+            }
+            if ($cursor) {
+                $params['cursor'] = $cursor;
+            }
+
+            $response = Http::withToken($this->token)->timeout(45)->retry(2, 1000)
+                ->get($this->baseUrl.'/rooms', $params);
+            if ($response->failed()) {
+                break;
+            }
+
+            $json = $response->json();
+            $rooms = $json['data'] ?? [];
+            if (empty($rooms)) {
+                break;
+            }
+
+            foreach ($rooms as $room) {
+                $id = $room['id'] ?? null;
+                if ($id === null || isset($seen[$id])) {
+                    continue;
+                }
+                $seen[$id] = true;
+
+                $date = substr((string) ($room['created_at'] ?? ''), 0, 10);
+                if ($date === '') {
+                    continue;
+                }
+                $byDate[$date] ??= ['breakdown' => [], 'untagged' => 0, 'total' => 0];
+                $byDate[$date]['total']++;
+
+                $tags = $room['tags'] ?? [];
+                if (empty($tags)) {
+                    $byDate[$date]['untagged']++;
+
+                    continue;
+                }
+                $last = end($tags);
+                $slug = is_array($last) ? ($last['name'] ?? json_encode($last)) : (string) $last;
+                $byDate[$date]['breakdown'][$slug] = ($byDate[$date]['breakdown'][$slug] ?? 0) + 1;
+            }
+
+            $next = $json['meta']['pagination']['cursor']['next'] ?? null;
+            if ($next === null || $next === $cursor) {
+                break;
+            }
+            $cursor = $next;
+        }
+
+        // urutkan breakdown tiap tanggal dari terbanyak
+        foreach ($byDate as &$d) {
+            arsort($d['breakdown']);
+        }
+
+        return $byDate;
+    }
+
+    /**
      * Kirim pesan WhatsApp (text atau file) ke sebuah room.
      *
      * @return array<string,mixed>

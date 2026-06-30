@@ -2,11 +2,11 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Bidang;
 use App\Models\Category;
 use App\Models\JenisLayanan;
 use App\Models\Report;
 use App\Models\ReportItem;
+use App\Models\SubBidang;
 use App\Models\User;
 use App\Services\QontakService;
 use Illuminate\Console\Command;
@@ -63,13 +63,24 @@ class SyncTakonSobatVisitors extends Command
             return self::FAILURE;
         }
 
-        $systemUser = User::where('role', 'admin')->orderBy('id')->first() ?? User::orderBy('id')->first();
-        if (! $systemUser) {
+        // TAKON SOBAT bernaung di sub bidang "Umum & Kepegawaian" (unit Sekretariat),
+        // pemilik & petugas = akun acuan (DEVA, id 129) — mengikuti contoh entri manual.
+        $sub = SubBidang::where('name', 'Umum & Kepegawaian')->first();
+        if (! $sub) {
+            $this->error('Sub bidang "Umum & Kepegawaian" tidak ditemukan.');
+
+            return self::FAILURE;
+        }
+        $owner = User::find(129)
+            ?? User::where('default_sub_bidang_id', $sub->id)->orderBy('id')->first()
+            ?? User::where('role', 'admin')->orderBy('id')->first();
+        if (! $owner) {
             $this->error('Tidak ada user untuk dijadikan pemilik laporan otomatis.');
 
             return self::FAILURE;
         }
-        $bidangId = Bidang::where('slug', 'ptsp')->value('id');
+        $petugasId = $owner->id;
+        $bidangId = $sub->bidang_id;
 
         $channel = (string) config('services.qontak.takon_channel', '');
         $channelLabel = $channel !== '' ? $channel : 'semua channel';
@@ -89,10 +100,24 @@ class SyncTakonSobatVisitors extends Command
             return self::SUCCESS;
         }
 
+        // Rincian per layanan (tag terakhir tiap room) untuk notes — hanya tersedia
+        // beberapa hari terakhir (keterbatasan paginasi API). Label dari DB attendance.
+        $byDate = $qontak->recentRoomsByDateLastTag($channel !== '' ? $channel : 'wa_cloud');
+        $labels = $this->tagLabels();
+        if (! empty($byDate)) {
+            $this->info('Rincian tag tersedia untuk: '.implode(', ', array_keys($byDate)));
+        }
+
         $touched = 0;
         $collapsed = 0;
-        DB::transaction(function () use ($rows, $category, $jenisLayanan, $systemUser, $bidangId, &$touched, &$collapsed) {
+        DB::transaction(function () use ($rows, $category, $jenisLayanan, $owner, $petugasId, $sub, $bidangId, $byDate, $labels, &$touched, &$collapsed) {
             foreach ($rows as $row) {
+                // Notes rincian per layanan hanya untuk tanggal yang datanya terjangkau
+                // API (beberapa hari terakhir); selain itu null → jangan timpa notes lama.
+                $notes = isset($byDate[$row['tanggal']])
+                    ? $this->buildNotes($byDate[$row['tanggal']], $labels)
+                    : null;
+
                 // Satu tanggal bisa punya beberapa laporan (tiap user buat sendiri).
                 // Rekap menjumlahkan item per kategori lintas laporan, jadi TAKON SOBAT
                 // wajib persis satu item per tanggal agar tidak terhitung ganda.
@@ -109,11 +134,17 @@ class SyncTakonSobatVisitors extends Command
 
                 if ($items->isNotEmpty()) {
                     $keep = $items->first();
-                    $keep->update([
+                    $patch = [
                         'category_id' => $category->id,
                         'jumlah' => $row['jumlah'],
                         'sort_order' => $jenisLayanan->sort_order,
-                    ]);
+                        'sub_bidang_id' => $sub->id,
+                        'petugas_id' => $petugasId,
+                    ];
+                    if ($notes !== null) {
+                        $patch['notes'] = $notes;
+                    }
+                    $keep->update($patch);
                     $extra = $items->slice(1);
                     if ($extra->isNotEmpty()) {
                         ReportItem::whereIn('id', $extra->pluck('id'))->delete();
@@ -127,7 +158,7 @@ class SyncTakonSobatVisitors extends Command
                 $report = $reportIds->isNotEmpty()
                     ? Report::find($reportIds->first())
                     : Report::create([
-                        'user_id' => $systemUser->id,
+                        'user_id' => $owner->id,
                         'bidang_id' => $bidangId,
                         'category_id' => $category->id,
                         'title' => 'REKAP PENGUNJUNG ONLINE MPP',
@@ -141,6 +172,9 @@ class SyncTakonSobatVisitors extends Command
                     'category_id' => $category->id,
                     'jumlah' => $row['jumlah'],
                     'sort_order' => $jenisLayanan->sort_order,
+                    'sub_bidang_id' => $sub->id,
+                    'petugas_id' => $petugasId,
+                    'notes' => $notes,
                 ]);
                 $touched++;
             }
@@ -153,5 +187,59 @@ class SyncTakonSobatVisitors extends Command
         $this->info("Selesai. {$touched} tanggal diperbarui untuk TAKON SOBAT.");
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Peta slug tag → label resmi dari DB attendance (tabel telegram_groups).
+     * Gagal koneksi → array kosong (pakai fallback di labelFor()).
+     *
+     * @return array<string,string>
+     */
+    private function tagLabels(): array
+    {
+        try {
+            return DB::connection('attendance')->table('telegram_groups')
+                ->pluck('name', 'slug')->toArray();
+        } catch (Throwable $e) {
+            $this->warn('Label tag dari DB attendance tidak tersedia: '.$e->getMessage());
+
+            return [];
+        }
+    }
+
+    /** Label tampilan untuk sebuah slug tag (pakai map attendance, lalu fallback). */
+    private function labelFor(string $slug, array $labels): string
+    {
+        if (isset($labels[$slug])) {
+            return $labels[$slug];
+        }
+        if ($slug === 'ssw') {
+            return 'SSW';
+        }
+        if ($slug === 'oss') {
+            return 'OSS';
+        }
+
+        return ucwords(str_replace(['layanan-', '-'], ['', ' '], $slug));
+    }
+
+    /**
+     * Susun teks notes dari rincian satu tanggal.
+     *
+     * @param  array{breakdown:array<string,int>,untagged:int,total:int}  $day
+     * @param  array<string,string>  $labels
+     */
+    private function buildNotes(array $day, array $labels): string
+    {
+        $lines = [];
+        foreach ($day['breakdown'] as $slug => $count) {
+            $lines[] = '- '.$this->labelFor($slug, $labels).': '.$count;
+        }
+        if (($day['untagged'] ?? 0) > 0) {
+            $lines[] = '- Tanpa kategori: '.$day['untagged'];
+        }
+        $total = $day['total'] ?? array_sum($day['breakdown']);
+
+        return "Rekap percakapan Takon Sobat (WhatsApp):\n".implode("\n", $lines)."\nTotal {$total} percakapan.";
     }
 }
