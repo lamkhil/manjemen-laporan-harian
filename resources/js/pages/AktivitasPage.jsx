@@ -135,9 +135,9 @@ export default function AktivitasPage() {
   function unduhDokumentasi() {
     dlStaf(`/aktivitas/dokumentasi?from=${today}&to=${today}`, `dokumentasi-${today}.png`)
   }
-  // Rekap Harian: kolase 4×4 + rekap per hari sub bidang (hari ini), tanpa kolom foto per-item.
+  // Rekap Harian (ringkas): kolase 4×4 + daftar per loket + total, hari ini.
   function unduhRekapHarian() {
-    dlStaf(`/aktivitas/rekap?from=${today}&to=${today}&collage=1&with_photos=0`, `rekap-harian-${today}.pdf`)
+    dlStaf(`/aktivitas/rekap?from=${today}&to=${today}&simple=1`, `rekap-harian-${today}.pdf`)
   }
   // Rekap Mingguan: rekap sub bidang minggu berjalan, tanpa foto.
   function unduhRekapMingguan() {

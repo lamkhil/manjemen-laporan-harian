@@ -1899,7 +1899,59 @@ class ReportPdfController extends Controller
         ]);
     }
 
-    /** GET /aktivitas/rekap — rekap PDF lingkup SUB BIDANG user (with_photos, collage). */
+    /** Payload Rekap Harian versi ringkas: kolase + daftar per loket + total. */
+    protected function rekapHarianSimplePayload(Request $request, SubBidang $subBidang): array
+    {
+        $from = $request->date('from') ?: Carbon::today();
+        $to = $request->date('to') ?: $from;
+
+        $items = ReportItem::query()
+            ->where('sub_bidang_id', $subBidang->id)
+            ->whereHas('report', fn ($q) => $q->whereBetween('report_date', [$from->toDateString(), $to->toDateString()]))
+            ->with(['loket:id,name', 'jenisLayanan:id,name', 'category:id,is_perizinan,is_service', 'photos'])
+            ->get();
+
+        $pemohon = $items->reject(fn ($i) => $i->category?->is_perizinan);
+        $byLoketId = $pemohon->groupBy('loket_id');
+
+        // Semua loket sub bidang (urut sort_order pivot), termasuk yang kosong.
+        $lokets = $subBidang->lokets()->withPivot('sort_order')->get()
+            ->sortBy(fn ($l) => $l->pivot->sort_order ?? 9999)->values();
+
+        $rows = [];
+        foreach ($lokets as $lk) {
+            $g = $byLoketId->get($lk->id, collect());
+            $jenis = $g->groupBy(fn ($i) => $i->jenisLayanan?->name ?: ($i->purpose ?: 'Lainnya'))
+                ->map(fn ($x) => (int) $x->sum('jumlah'))->filter()->sortDesc();
+            $rows[] = [
+                'name' => $lk->name,
+                'total' => (int) $g->sum('jumlah'),
+                'jenis' => $jenis->count() > 1 ? $jenis : collect(),
+            ];
+        }
+
+        // Entri tanpa loket (mis. kanal non-loket) dikelompokkan per jenis layanan.
+        $extra = $byLoketId->get(null, collect())
+            ->groupBy(fn ($i) => $i->jenisLayanan?->name ?: ($i->purpose ?: 'Lainnya'))
+            ->map(fn ($x) => (int) $x->sum('jumlah'))->filter()->sortDesc();
+
+        $bulan = [1 => 'JANUARI', 2 => 'FEBRUARI', 3 => 'MARET', 4 => 'APRIL', 5 => 'MEI', 6 => 'JUNI', 7 => 'JULI', 8 => 'AGUSTUS', 9 => 'SEPTEMBER', 10 => 'OKTOBER', 11 => 'NOVEMBER', 12 => 'DESEMBER'];
+        $dlabel = fn (Carbon $d) => $d->day . ' ' . ($bulan[$d->month] ?? '') . ' ' . $d->year;
+        $tanggal = $from->equalTo($to) ? $dlabel($from) : ($dlabel($from) . ' s.d. ' . $dlabel($to));
+
+        return [
+            'sub_bidang' => $subBidang,
+            'tanggal' => $tanggal,
+            'rows' => $rows,
+            'extra' => $extra,
+            'total' => (int) $pemohon->sum('jumlah'),
+            'collage' => $this->collagePaths($items),
+            'from' => $from,
+            'to' => $to,
+        ];
+    }
+
+    /** GET /aktivitas/rekap — rekap PDF lingkup SUB BIDANG user (simple, with_photos, collage). */
     public function staffRekap(Request $request): Response
     {
         $user = $request->user();
@@ -1907,9 +1959,16 @@ class ReportPdfController extends Controller
         abort_unless($user->default_sub_bidang_id, 422, 'Akun Anda belum terhubung ke sub bidang.');
 
         $sub = SubBidang::findOrFail($user->default_sub_bidang_id);
-        $data = $this->rekapSubBidangPayload($request, $sub);
 
-        $pdf = Pdf::loadView('pdf.rekap_sub_bidang', $data)
+        if ($request->boolean('simple')) {
+            $data = $this->rekapHarianSimplePayload($request, $sub);
+            $view = 'pdf.rekap_harian';
+        } else {
+            $data = $this->rekapSubBidangPayload($request, $sub);
+            $view = 'pdf.rekap_sub_bidang';
+        }
+
+        $pdf = Pdf::loadView($view, $data)
             ->setPaper('a4', 'portrait')
             ->setOption(['isHtml5ParserEnabled' => true, 'isRemoteEnabled' => true, 'dpi' => 110]);
 
