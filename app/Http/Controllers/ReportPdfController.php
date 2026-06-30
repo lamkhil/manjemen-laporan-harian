@@ -1872,21 +1872,21 @@ class ReportPdfController extends Controller
         return $data;
     }
 
-    /** GET /aktivitas/dokumentasi — kolase PNG 4×4 foto pelayanan acak (lingkup unit user). */
+    /** GET /aktivitas/dokumentasi — kolase PNG 4×4 foto pelayanan acak (lingkup SUB BIDANG user). */
     public function staffDokumentasi(Request $request): Response
     {
         $user = $request->user();
         abort_unless($user, 403);
+        abort_unless($user->default_sub_bidang_id, 422, 'Akun Anda belum terhubung ke sub bidang.');
 
         $from = $request->date('from') ?: Carbon::today();
         $to = $request->date('to') ?: $from;
 
         $items = ReportItem::query()
             ->whereHas('category', fn ($q) => $q->where('is_service', true))
+            ->where('sub_bidang_id', $user->default_sub_bidang_id)
             ->whereHas('report', fn ($q) => $q
-                ->where('bidang_id', $user->bidang_id)
                 ->whereBetween('report_date', [$from->toDateString(), $to->toDateString()]))
-            ->when($user->default_sub_bidang_id, fn ($q) => $q->where('sub_bidang_id', $user->default_sub_bidang_id))
             ->with(['photos', 'category:id,is_service'])
             ->get();
 
@@ -1899,31 +1899,21 @@ class ReportPdfController extends Controller
         ]);
     }
 
-    /** GET /aktivitas/rekap — rekap PDF lingkup unit user (scope=sub|bidang, with_photos, collage). */
+    /** GET /aktivitas/rekap — rekap PDF lingkup SUB BIDANG user (with_photos, collage). */
     public function staffRekap(Request $request): Response
     {
         $user = $request->user();
         abort_unless($user, 403);
+        abort_unless($user->default_sub_bidang_id, 422, 'Akun Anda belum terhubung ke sub bidang.');
 
-        $scope = $request->input('scope', 'sub');
+        $sub = SubBidang::findOrFail($user->default_sub_bidang_id);
+        $data = $this->rekapSubBidangPayload($request, $sub);
 
-        if ($scope === 'sub' && $user->default_sub_bidang_id) {
-            $sub = SubBidang::findOrFail($user->default_sub_bidang_id);
-            $data = $this->rekapSubBidangPayload($request, $sub);
-            $view = 'pdf.rekap_sub_bidang';
-            $slug = Str::slug($sub->name);
-        } else {
-            abort_unless($user->bidang_id, 422, 'Akun Anda belum terhubung ke unit/bidang.');
-            $bidang = Bidang::findOrFail($user->bidang_id);
-            $data = $this->rekapBidangPayload($request, $bidang);
-            $view = 'pdf.rekap_bidang';
-            $slug = Str::slug($bidang->name);
-        }
-
-        $pdf = Pdf::loadView($view, $data)
+        $pdf = Pdf::loadView('pdf.rekap_sub_bidang', $data)
             ->setPaper('a4', 'portrait')
             ->setOption(['isHtml5ParserEnabled' => true, 'isRemoteEnabled' => true, 'dpi' => 110]);
 
+        $slug = Str::slug($sub->name);
         $from = $data['from']?->format('Ymd');
         $to = $data['to']?->format('Ymd');
         $name = $from === $to ? "rekap-$slug-$from.pdf" : "rekap-$slug-$from-sd-$to.pdf";
