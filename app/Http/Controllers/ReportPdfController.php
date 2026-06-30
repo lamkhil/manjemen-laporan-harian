@@ -1925,12 +1925,10 @@ class ReportPdfController extends Controller
             $byLoketId = $pemohon->groupBy('loket_id');
             foreach ($lokets as $lk) {
                 $g = $byLoketId->get($lk->id, collect());
-                $jenis = $g->groupBy(fn ($i) => $i->jenisLayanan?->name ?: ($i->purpose ?: 'Lainnya'))
-                    ->map(fn ($x) => (int) $x->sum('jumlah'))->filter()->sortDesc();
                 $rows[] = [
                     'name' => $lk->name,
                     'total' => (int) $g->sum('jumlah'),
-                    'jenis' => $jenis->count() > 1 ? $jenis : collect(),
+                    'jenis' => collect(),
                 ];
             }
             // Entri tanpa loket dikelompokkan per jenis layanan.
