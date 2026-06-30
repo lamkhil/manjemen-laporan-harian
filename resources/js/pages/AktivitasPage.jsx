@@ -52,6 +52,10 @@ export default function AktivitasPage() {
   const [importResult, setImportResult] = useState(null)
   const [tplCat, setTplCat] = useState('') // kategori untuk contoh impor
 
+  // Unduhan staf (non-admin): popup pengaturan custom.
+  const [showCustom, setShowCustom] = useState(false)
+  const [cust, setCust] = useState({ from: today, to: today, jenis: 'rekap', collage: true, scope: 'sub' })
+
   // Data referensi (kategori / unit / sub bidang) — di-cache antar kunjungan.
   const { data: refs } = useCachedData(`aktivitas:refs:${user?.role || ''}`, async () => {
     const [a, b, c] = await Promise.all([
@@ -110,6 +114,47 @@ export default function AktivitasPage() {
     const slug = subName.toLowerCase().replace(/\s+/g, '-')
     downloadFile(`/reports-rekap/sub-bidang/${subId}/pdf?from=${rekapFrom}&to=${rekapTo}`, `rekap-${slug}-${periodSuffix()}.pdf`)
       .catch((e) => notify(e.message || 'Gagal mengunduh rekap.', 'error'))
+  }
+
+  // ---- Unduhan untuk staf (non-admin) -------------------------------------
+  const dlStaf = (url, fname) => downloadFile(url, fname).catch((e) => notify(e.message || 'Gagal mengunduh.', 'error'))
+
+  // Rentang Senin–Minggu yang memuat tanggal acuan.
+  function weekRange(dateStr) {
+    const d = new Date(dateStr + 'T00:00:00')
+    const dow = (d.getDay() + 6) % 7 // 0 = Senin
+    const mon = new Date(d); mon.setDate(d.getDate() - dow)
+    const sun = new Date(mon); sun.setDate(mon.getDate() + 6)
+    const f = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
+    return [f(mon), f(sun)]
+  }
+
+  // Dokumentasi: kolase PNG 4×4 foto pelayanan acak (hari ini).
+  function unduhDokumentasi() {
+    dlStaf(`/aktivitas/dokumentasi?from=${today}&to=${today}`, `dokumentasi-${today}.png`)
+  }
+  // Rekap Harian: kolase 4×4 + rekap per hari sub bidang (hari ini), tanpa kolom foto per-item.
+  function unduhRekapHarian() {
+    dlStaf(`/aktivitas/rekap?from=${today}&to=${today}&scope=sub&collage=1&with_photos=0`, `rekap-harian-${today}.pdf`)
+  }
+  // Rekap Mingguan: rekap bidang minggu berjalan, tanpa foto.
+  function unduhRekapMingguan() {
+    const [a, b] = weekRange(today)
+    dlStaf(`/aktivitas/rekap?from=${a}&to=${b}&scope=bidang&collage=0&with_photos=0`, `rekap-mingguan-${a}-sd-${b}.pdf`)
+  }
+  // Custom: dari popup pengaturan.
+  function runCustom() {
+    const { from, to, jenis, collage, scope } = cust
+    if (!from || !to) { notify('Lengkapi rentang tanggal.', 'error'); return }
+    if (from > to) { notify('Tanggal "dari" melebihi "sampai".', 'error'); return }
+    const tag = from === to ? from : `${from}-sd-${to}`
+    if (jenis === 'dokumentasi' || jenis === 'keduanya') {
+      dlStaf(`/aktivitas/dokumentasi?from=${from}&to=${to}`, `dokumentasi-${tag}.png`)
+    }
+    if (jenis === 'rekap' || jenis === 'keduanya') {
+      dlStaf(`/aktivitas/rekap?from=${from}&to=${to}&scope=${scope}&collage=${collage ? 1 : 0}&with_photos=0`, `rekap-${scope}-${tag}.pdf`)
+    }
+    setShowCustom(false)
   }
 
   async function runExport() {
@@ -194,8 +239,8 @@ export default function AktivitasPage() {
           <ActionGroup label="Aksi" icon="⚙️" items={[
             { label: 'Export Excel', icon: '⬇️', onClick: () => { setExp(e => ({ ...e, from: rekapFrom, to: rekapTo })); setShowExport(true) } },
             { label: 'Import Excel', icon: '⬆️', onClick: () => { setImportFile(null); setImportResult(null); setShowImport(true) } },
-            { label: 'Rekap PDF (periode terpilih)', icon: '📋', onClick: downloadRekap },
             ...(isAdmin ? [
+              { label: 'Rekap PDF (periode terpilih)', icon: '📋', onClick: downloadRekap },
               { type: 'divider' },
               { type: 'select', label: 'Rekap per Unit (unit saja)…', icon: '🏢', placeholder: 'Cari unit…',
                 options: bidangs.map(b => ({ value: b.id, label: b.name })),
@@ -206,7 +251,13 @@ export default function AktivitasPage() {
               { type: 'select', label: 'Rekap per Sub Bidang…', icon: '🗂️', placeholder: 'Cari sub bidang…',
                 options: subBidangs.map(s => ({ value: s.id, label: s.name })),
                 onSelect: (v) => { const s = subBidangs.find(x => x.id === +v); if (s) downloadRekapSubBidang(s.id, s.name) } },
-            ] : []),
+            ] : [
+              { type: 'divider' },
+              { label: 'Unduh Dokumentasi (foto)', icon: '🖼️', onClick: unduhDokumentasi },
+              { label: 'Unduh Rekap Harian', icon: '📅', onClick: unduhRekapHarian },
+              { label: 'Unduh Rekap Mingguan', icon: '🗓️', onClick: unduhRekapMingguan },
+              { label: 'Unduh Custom…', icon: '⚙️', onClick: () => { setCust(c => ({ ...c, from: today, to: today })); setShowCustom(true) } },
+            ]),
           ]} />
         </div>
       </div>
@@ -467,6 +518,56 @@ export default function AktivitasPage() {
                 </div>
               )}
             </div>
+          )}
+        </div>
+      </Modal>
+
+      {/* Unduh Custom (staf) */}
+      <Modal open={showCustom} onClose={() => setShowCustom(false)} size="md"
+        title="Unduh Custom"
+        description="Atur rentang tanggal & jenis unduhan sesuai kebutuhan."
+        footer={<>
+          <button className="btn-ghost" onClick={() => setShowCustom(false)}>Batal</button>
+          <button className="btn-primary" onClick={runCustom}>Unduh</button>
+        </>}>
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="label">Dari Tanggal</label>
+              <input type="date" className="input" value={cust.from} onChange={(e) => setCust({ ...cust, from: e.target.value })} />
+            </div>
+            <div>
+              <label className="label">Sampai Tanggal</label>
+              <input type="date" className="input" value={cust.to} onChange={(e) => setCust({ ...cust, to: e.target.value })} />
+            </div>
+          </div>
+          <div>
+            <label className="label">Jenis Konten</label>
+            <Select value={cust.jenis} searchable={false}
+              options={[
+                { value: 'rekap', label: 'Rekap (PDF)' },
+                { value: 'dokumentasi', label: 'Dokumentasi (foto kolase PNG)' },
+                { value: 'keduanya', label: 'Keduanya' },
+              ]}
+              onChange={(v) => setCust({ ...cust, jenis: v })} />
+          </div>
+          {cust.jenis !== 'dokumentasi' && (
+            <>
+              <div>
+                <label className="label">Lingkup Rekap</label>
+                <Select value={cust.scope} searchable={false}
+                  options={[
+                    { value: 'sub', label: 'Sub bidang saya' },
+                    { value: 'bidang', label: 'Seluruh bidang saya' },
+                  ]}
+                  onChange={(v) => setCust({ ...cust, scope: v })} />
+                <p className="text-xs text-slate-400 mt-1">Jika akun belum punya sub bidang, otomatis memakai bidang.</p>
+              </div>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={cust.collage} onChange={(e) => setCust({ ...cust, collage: e.target.checked })} />
+                Sertakan kolase foto 4×4 pada rekap
+              </label>
+            </>
           )}
         </div>
       </Modal>

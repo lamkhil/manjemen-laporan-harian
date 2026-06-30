@@ -41,6 +41,8 @@
   <h2>Tanggal : {{ $period_label }}</h2>
 </div>
 
+@include('pdf._collage', ['collage' => $collage ?? []])
+
 @if($totals['items'] > 0 || count($by_perizinan) > 0)
   @if($totals['items'] > 0)
   @if(count($by_loket) > 0)
@@ -95,7 +97,7 @@
           <th>Kategori / Jenis Layanan</th>
           <th>Pemohon / Catatan</th>
           <th style="width: 80px;">Loket</th>
-          <th style="width: 130px;">Foto</th>
+          @if($with_photos ?? true)<th style="width: 130px;">Foto</th>@endif
         </tr>
       </thead>
       <tbody>
@@ -124,6 +126,7 @@
               @endif
             </td>
             <td>{{ $item->loket?->name ?: '-' }}</td>
+            @if($with_photos ?? true)
             <td>
               @if($item->photos && $item->photos->count() > 0)
                 <div class="photo-grid">
@@ -138,6 +141,7 @@
                 <span class="muted">—</span>
               @endif
             </td>
+            @endif
           </tr>
         @endforeach
       </tbody>

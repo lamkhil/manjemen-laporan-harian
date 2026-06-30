@@ -77,6 +77,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('aktivitas/export', [AktivitasImportExportController::class, 'export']);
     Route::get('aktivitas/import/template', [AktivitasImportExportController::class, 'template']);
     Route::post('aktivitas/import', [AktivitasImportExportController::class, 'import']);
+    // Unduhan untuk staf (non-admin): kolase foto PNG & rekap PDF (lingkup unit user).
+    Route::get('aktivitas/dokumentasi', [ReportPdfController::class, 'staffDokumentasi']);
+    Route::get('aktivitas/rekap', [ReportPdfController::class, 'staffRekap']);
     Route::get('aktivitas/{aktivita}', [AktivitasController::class, 'show']);
     Route::post('aktivitas', [AktivitasController::class, 'store']);
     Route::patch('aktivitas/{aktivita}', [AktivitasController::class, 'update']);

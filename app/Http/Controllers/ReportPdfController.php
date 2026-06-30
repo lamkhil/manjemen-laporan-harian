@@ -1606,7 +1606,9 @@ class ReportPdfController extends Controller
 
     protected function rekapBidangPayload(Request $request, Bidang $bidang): array
     {
-        abort_unless($request->user()?->isAdmin(), 403, 'Hanya admin.');
+        // Admin boleh semua unit; non-admin hanya unit/bidang miliknya sendiri.
+        $u = $request->user();
+        abort_unless($u?->isAdmin() || (int) $u?->bidang_id === (int) $bidang->id, 403, 'Tidak diizinkan.');
 
         $from = $request->date('from') ?: Carbon::today();
         $to = $request->date('to') ?: $from;
@@ -1674,6 +1676,8 @@ class ReportPdfController extends Controller
             'from' => $from,
             'to' => $to,
             'with_sub' => $withSub,
+            'with_photos' => $request->boolean('with_photos', true),
+            'collage' => $request->boolean('collage') ? $this->collagePaths($allItems) : [],
             'period_label' => $from->equalTo($to) ? $fmt($from) : ($fmt($from) . ' s.d. ' . $fmt($to)),
             'reports' => $reports,
             'all_items' => $allItems,
@@ -1714,7 +1718,15 @@ class ReportPdfController extends Controller
 
     protected function rekapSubBidangPayload(Request $request, SubBidang $subBidang): array
     {
-        abort_unless($request->user()?->isAdmin(), 403, 'Hanya admin.');
+        // Admin boleh semua; non-admin hanya sub bidang sendiri atau yang se-bidang.
+        $u = $request->user();
+        abort_unless(
+            $u?->isAdmin()
+                || (int) $u?->default_sub_bidang_id === (int) $subBidang->id
+                || (int) $u?->bidang_id === (int) $subBidang->bidang_id,
+            403,
+            'Tidak diizinkan.'
+        );
 
         $from = $request->date('from') ?: Carbon::today();
         $to = $request->date('to') ?: $from;
@@ -1778,6 +1790,8 @@ class ReportPdfController extends Controller
             'sub_bidang' => $subBidang->load('bidang:id,name'),
             'from' => $from,
             'to' => $to,
+            'with_photos' => $request->boolean('with_photos', true),
+            'collage' => $request->boolean('collage') ? $this->collagePaths($items) : [],
             'period_label' => $from->equalTo($to) ? $fmt($from) : ($fmt($from) . ' s.d. ' . $fmt($to)),
             'items' => $items,
             'by_loket' => $byLoket,
@@ -1788,5 +1802,132 @@ class ReportPdfController extends Controller
                 'violations' => $totalViolations,
             ],
         ];
+    }
+
+    // ───────────────────────── Unduhan untuk staf (non-admin) ─────────────────────────
+
+    /** Path absolut foto pelayanan (kategori service) acak, maks $max, untuk kolase. */
+    protected function collagePaths(\Illuminate\Support\Collection $items, int $max = 16): array
+    {
+        return $items
+            ->filter(fn ($i) => $i->category?->is_service)
+            ->flatMap(fn ($i) => $i->photos ?? collect())
+            ->filter(fn ($p) => $p->is_image && $p->path)
+            ->map(fn ($p) => storage_path('app/public/' . $p->path))
+            ->filter(fn ($abs) => is_file($abs))
+            ->unique()
+            ->shuffle()
+            ->take($max)
+            ->values()
+            ->all();
+    }
+
+    /** Susun kolase 4×4 (PNG) dari daftar path foto; center-crop tiap sel. */
+    protected function buildCollagePng(array $absPaths): string
+    {
+        $cols = 4;
+        $rows = 4;
+        $cell = 320;
+        $gap = 8;
+        $pad = 12;
+        $w = $pad * 2 + $cols * $cell + ($cols - 1) * $gap;
+        $h = $pad * 2 + $rows * $cell + ($rows - 1) * $gap;
+
+        $canvas = imagecreatetruecolor($w, $h);
+        imagefill($canvas, 0, 0, imagecolorallocate($canvas, 255, 255, 255));
+        $empty = imagecolorallocate($canvas, 241, 245, 249);
+        $border = imagecolorallocate($canvas, 203, 213, 225);
+
+        for ($idx = 0; $idx < $cols * $rows; $idx++) {
+            $r = intdiv($idx, $cols);
+            $c = $idx % $cols;
+            $x = $pad + $c * ($cell + $gap);
+            $y = $pad + $r * ($cell + $gap);
+
+            $src = isset($absPaths[$idx]) ? @imagecreatefromstring((string) @file_get_contents($absPaths[$idx])) : false;
+            if ($src) {
+                $sw = imagesx($src);
+                $sh = imagesy($src);
+                $side = min($sw, $sh);
+                $sx = intdiv($sw - $side, 2);
+                $sy = intdiv($sh - $side, 2);
+                imagecopyresampled($canvas, $src, $x, $y, $sx, $sy, $cell, $cell, $side, $side);
+                imagedestroy($src);
+            } else {
+                imagefilledrectangle($canvas, $x, $y, $x + $cell, $y + $cell, $empty);
+            }
+            imagerectangle($canvas, $x, $y, $x + $cell, $y + $cell, $border);
+        }
+
+        if (count($absPaths) === 0) {
+            $txt = imagecolorallocate($canvas, 100, 116, 139);
+            imagestring($canvas, 5, $pad + 8, intdiv($h, 2) - 8, 'Tidak ada foto pelayanan pada periode ini.', $txt);
+        }
+
+        ob_start();
+        imagepng($canvas);
+        $data = ob_get_clean();
+        imagedestroy($canvas);
+
+        return $data;
+    }
+
+    /** GET /aktivitas/dokumentasi — kolase PNG 4×4 foto pelayanan acak (lingkup unit user). */
+    public function staffDokumentasi(Request $request): Response
+    {
+        $user = $request->user();
+        abort_unless($user, 403);
+
+        $from = $request->date('from') ?: Carbon::today();
+        $to = $request->date('to') ?: $from;
+
+        $items = ReportItem::query()
+            ->whereHas('category', fn ($q) => $q->where('is_service', true))
+            ->whereHas('report', fn ($q) => $q
+                ->where('bidang_id', $user->bidang_id)
+                ->whereBetween('report_date', [$from->toDateString(), $to->toDateString()]))
+            ->when($user->default_sub_bidang_id, fn ($q) => $q->where('sub_bidang_id', $user->default_sub_bidang_id))
+            ->with(['photos', 'category:id,is_service'])
+            ->get();
+
+        $png = $this->buildCollagePng($this->collagePaths($items));
+        $name = 'dokumentasi-' . $from->format('Ymd') . ($from->ne($to) ? '-sd-' . $to->format('Ymd') : '') . '.png';
+
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'attachment; filename="' . $name . '"',
+        ]);
+    }
+
+    /** GET /aktivitas/rekap — rekap PDF lingkup unit user (scope=sub|bidang, with_photos, collage). */
+    public function staffRekap(Request $request): Response
+    {
+        $user = $request->user();
+        abort_unless($user, 403);
+
+        $scope = $request->input('scope', 'sub');
+
+        if ($scope === 'sub' && $user->default_sub_bidang_id) {
+            $sub = SubBidang::findOrFail($user->default_sub_bidang_id);
+            $data = $this->rekapSubBidangPayload($request, $sub);
+            $view = 'pdf.rekap_sub_bidang';
+            $slug = Str::slug($sub->name);
+        } else {
+            abort_unless($user->bidang_id, 422, 'Akun Anda belum terhubung ke unit/bidang.');
+            $bidang = Bidang::findOrFail($user->bidang_id);
+            $data = $this->rekapBidangPayload($request, $bidang);
+            $view = 'pdf.rekap_bidang';
+            $slug = Str::slug($bidang->name);
+        }
+
+        $pdf = Pdf::loadView($view, $data)
+            ->setPaper('a4', 'portrait')
+            ->setOption(['isHtml5ParserEnabled' => true, 'isRemoteEnabled' => true, 'dpi' => 110]);
+
+        $from = $data['from']?->format('Ymd');
+        $to = $data['to']?->format('Ymd');
+        $name = $from === $to ? "rekap-$slug-$from.pdf" : "rekap-$slug-$from-sd-$to.pdf";
+
+        return $pdf->stream($name);
     }
 }
