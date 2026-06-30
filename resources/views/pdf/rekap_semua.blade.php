@@ -19,6 +19,16 @@
   .header h2 { margin: 3px 0 0 0; font-size: 12px; color: #0c4a6e; font-weight: 700; text-transform: uppercase; }
   .header h3 { margin: 3px 0 0 0; font-size: 10px; color: #6b7280; font-weight: normal; }
 
+  /* ---- Pengunjung SPP (loket, tanpa SPP Pusat — sudah di Pengunjung MPP) ---- */
+  .c-spp table.rk { width: 100%; border-collapse: collapse; font-size: 9.5px; }
+  .c-spp table.rk th, .c-spp table.rk td { border: 1px solid #cbd5e1; padding: 3px 5px; text-align: center; }
+  .c-spp table.rk thead th { background: #f1f5f9; color: #0c4a6e; font-weight: 700; }
+  .c-spp table.rk th.l, .c-spp table.rk td.l { text-align: left; }
+  .c-spp table.rk td.no { width: 22px; color: #475569; }
+  .c-spp .loc-block { margin-top: 14px; page-break-inside: avoid; }
+  .c-spp .loc-cap { font-weight: 700; font-size: 12px; color: #0c4a6e; background: #e0f2fe; padding: 4px 8px; border-radius: 3px; margin-bottom: 4px; }
+  .c-spp tr.tot td { background: #f8fafc; font-weight: 700; }
+
   /* ---- Kehadiran Pemohon MPP (Pengunjung MPP) ---- */
   .c-keh table.rk { width: 100%; border-collapse: collapse; font-size: 9px; }
   .c-keh table.rk th, .c-keh table.rk td { border: 1px solid #cbd5e1; padding: 3px 4px; text-align: center; }
@@ -115,7 +125,51 @@
   @endif
 </section>
 
-{{-- ════════ 2. PENGUNJUNG ONLINE MPP ════════ --}}
+{{-- ════════ 2. PENGUNJUNG SPP (tanpa SPP Pusat — sudah tercakup di Pengunjung MPP) ════════ --}}
+@php $p = $spp; $multiDay = count($p['days']) > 1; @endphp
+<section class="cat c-spp">
+  <div class="header">
+    <h1>DAFTAR JUMLAH PENGUNJUNG SPP</h1>
+    <h3>Periode: {{ $p['range_label'] }}</h3>
+  </div>
+  @if(count($p['locations']) === 0)
+    <div class="muted" style="text-align:center; padding: 40px 0;">Tidak ada data pengunjung SPP (selain SPP Pusat) pada periode tersebut.</div>
+  @else
+    @foreach($p['locations'] as $loc)
+      <div class="loc-block">
+        <div class="loc-cap">Daftar Jumlah Pengunjung {{ $loc['name'] }}</div>
+        <table class="rk">
+          <thead>
+            <tr>
+              <th class="no">No</th>
+              <th class="l" style="width:22%;">Jenis Pelayanan</th>
+              @foreach($p['days'] as $d)<th>{{ $d['label'] }}</th>@endforeach
+              @if($multiDay)<th style="width:55px;">Total</th>@endif
+            </tr>
+          </thead>
+          <tbody>
+            @foreach($loc['rows'] as $row)
+              <tr>
+                <td class="no">{{ $row['no'] }}</td>
+                <td class="l">{{ $row['name'] }}</td>
+                @foreach($row['cells'] as $c)<td>{{ $c }}</td>@endforeach
+                @if($multiDay)<td class="tot">{{ $row['total'] }}</td>@endif
+              </tr>
+            @endforeach
+            <tr class="tot">
+              <td></td>
+              <td class="l">Total Pengunjung</td>
+              @foreach($loc['col_totals'] as $c)<td>{{ $c }}</td>@endforeach
+              @if($multiDay)<td>{{ $loc['total'] }}</td>@endif
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    @endforeach
+  @endif
+</section>
+
+{{-- ════════ 3. PENGUNJUNG ONLINE MPP ════════ --}}
 @php $p = $online; $multiDay = count($p['days']) > 1; @endphp
 <section class="cat c-daily">
   <div class="header">
@@ -125,7 +179,7 @@
   @include('pdf._daily_table', ['p' => $p, 'multiDay' => $multiDay, 'empty' => 'Tidak ada data pengunjung online pada periode tersebut.'])
 </section>
 
-{{-- ════════ 3. VERIFIKASI TEKNIS ════════ --}}
+{{-- ════════ 4. VERIFIKASI TEKNIS ════════ --}}
 @php $p = $verifikasi; @endphp
 <section class="cat c-vt">
   <div class="header">
@@ -144,7 +198,7 @@
   @endif
 </section>
 
-{{-- ════════ 4. PENANAMAN MODAL ════════ --}}
+{{-- ════════ 5. PENANAMAN MODAL ════════ --}}
 @php $p = $penanaman; @endphp
 <section class="cat c-pm">
   <div class="header">

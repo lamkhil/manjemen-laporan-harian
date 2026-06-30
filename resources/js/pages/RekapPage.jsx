@@ -8,6 +8,7 @@ import Skeleton, { StatCardSkeleton } from '../components/Skeleton'
 import ActionGroup from '../components/ActionGroup'
 import PeriodFilter from '../components/PeriodFilter'
 import KehadiranSection from '../components/reports/KehadiranSection'
+import PengunjungSppSection from '../components/reports/PengunjungSppSection'
 import DailyCountSection from '../components/reports/DailyCountSection'
 import PenanamanModalSection from '../components/reports/PenanamanModalSection'
 import VerifikasiTeknisSection from '../components/reports/VerifikasiTeknisSection'
@@ -153,12 +154,14 @@ export default function RekapPage() {
         </>
       )}
 
-      {/* Semua laporan ditumpuk, berbagi satu filter periode di atas. Pengunjung SPP &
-          Klinik Investasi TIDAK ditampilkan di sini karena sudah tercakup dalam
-          Pengunjung MPP (Kehadiran) — hindari dobel. Tetap tersedia di halamannya sendiri.
-          Urutan: Pengunjung MPP (Kehadiran) → Online → Verifikasi → Penanaman. */}
+      {/* Semua laporan ditumpuk, berbagi satu filter periode di atas. Klinik Investasi &
+          SPP Pusat sudah tercakup di Pengunjung MPP (Kehadiran), jadi Klinik tidak
+          ditampilkan terpisah dan section SPP mengecualikan SPP Pusat — hindari dobel.
+          Urutan: Pengunjung MPP → SPP (tanpa Pusat) → Online → Verifikasi → Penanaman. */}
       <div className="pt-2 border-t border-slate-200" />
       <KehadiranSection from={from} to={to} />
+      <PengunjungSppSection from={from} to={to} excludeSub={['SPP Pusat']}
+        subtitle="Tidak termasuk SPP Pusat (sudah dihitung di Pengunjung MPP)." />
       <DailyCountSection
         from={from} to={to}
         title="Pengunjung Online MPP" base="/reports-rekap/pengunjung-online"

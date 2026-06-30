@@ -231,13 +231,17 @@ class ReportPdfController extends Controller
 
     protected function rekapSemuaPayload(Request $request): array
     {
-        // Pengunjung SPP & Klinik Investasi TIDAK disertakan di sini: keduanya sudah
-        // tercakup di Pengunjung MPP (Kehadiran) dari loket sub bidang — hindari dobel.
+        // Klinik Investasi & SPP Pusat sudah tercakup di Pengunjung MPP (Kehadiran).
+        // Maka: Klinik tidak ditampilkan terpisah, dan section SPP dikecualikan dari
+        // "SPP Pusat" (lokasi SPP lain tetap tampil) agar tidak dobel.
         $kehadiran = $this->kehadiranPayload($request);
+        $request->merge(['exclude_sub' => ['SPP Pusat']]);
+        $spp = $this->pengunjungSppPayload($request);
 
         return [
             'range_label' => $kehadiran['range_label'] ?? '',
             'kehadiran' => $kehadiran,
+            'spp' => $spp,
             'online' => $this->pengunjungOnlinePayload($request),
             'verifikasi' => $this->rekapVerifikasiPayload($request),
             'penanaman' => $this->penanamanModalListPayload($request),
@@ -693,6 +697,14 @@ class ReportPdfController extends Controller
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get(['id', 'name', 'sort_order']);
+
+        // Opsi kecualikan sub bidang tertentu (mis. "SPP Pusat" di Rekap Semua,
+        // karena sudah tercakup di Pengunjung MPP) — hindari dobel.
+        $excludeSub = collect((array) $request->input('exclude_sub', []))
+            ->map(fn ($n) => mb_strtolower(trim($n)))->filter()->all();
+        if ($excludeSub) {
+            $sppSubs = $sppSubs->reject(fn ($s) => in_array(mb_strtolower(trim($s->name)), $excludeSub, true))->values();
+        }
 
         $sppIds = $sppSubs->pluck('id');
 

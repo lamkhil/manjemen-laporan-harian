@@ -53,18 +53,19 @@ function LocationTable({ loc, days }) {
   )
 }
 
-export default function PengunjungSppSection({ from, to }) {
+export default function PengunjungSppSection({ from, to, excludeSub = [], title = 'Pengunjung SPP', subtitle }) {
   const user = getStoredUser()
   const { data, loading, refreshing } = useCachedData(
-    `pengunjung-spp:${from}:${to}:${user?.role || ''}`,
-    () => api.get(`${BASE}/data`, { params: { from, to } }).then((r) => r.data),
+    `pengunjung-spp:${from}:${to}:${excludeSub.join(',')}:${user?.role || ''}`,
+    () => api.get(`${BASE}/data`, { params: { from, to, exclude_sub: excludeSub } }).then((r) => r.data),
   )
   const days = data?.days || []
   const locations = data?.locations || []
 
   return (
     <section className="space-y-3">
-      <SectionHeader title="Pengunjung SPP" base={BASE} from={from} to={to} fileBase="pengunjung-spp" refreshing={refreshing} />
+      <SectionHeader title={title} subtitle={subtitle} base={BASE} from={from} to={to} fileBase="pengunjung-spp" refreshing={refreshing}
+        extraParams={excludeSub.length ? { exclude_sub: excludeSub } : undefined} />
       {loading ? (
         <Skeleton className="h-48 w-full rounded-xl" />
       ) : locations.length === 0 ? (

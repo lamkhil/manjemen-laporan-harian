@@ -7,7 +7,7 @@ export const n = (v) => Number(v) || 0
 
 /** Header tiap section: judul + tombol Cetak (Pratinjau/Unduh PDF). */
 // SectionHeader — tambah cols di parameter dan sertakan di URL
-export function SectionHeader({ title, subtitle, base, from, to, fileBase, refreshing, extra, cols }) {
+export function SectionHeader({ title, subtitle, base, from, to, fileBase, refreshing, extra, cols, extraParams }) {
   const suffix = from === to ? from : `${from}-sd-${to}`
 
   const buildParams = () => {
@@ -15,6 +15,13 @@ export function SectionHeader({ title, subtitle, base, from, to, fileBase, refre
     if (cols) {
       Object.entries(cols).forEach(([key, val]) => {
         params.set(`cols[${key}]`, val ? '1' : '0')
+      })
+    }
+    // Param tambahan; nilai array dikirim sebagai key[]=… agar dibaca sebagai array di backend.
+    if (extraParams) {
+      Object.entries(extraParams).forEach(([key, val]) => {
+        if (Array.isArray(val)) val.forEach((v) => params.append(`${key}[]`, v))
+        else if (val != null && val !== '') params.set(key, val)
       })
     }
     return params.toString()
