@@ -276,8 +276,8 @@ export default function AktivitasPage() {
           ]} />
           </div>
           {showNotice && (
-            <div className="absolute right-0 top-full mt-3 z-50 w-80 max-w-[calc(100vw-2rem)]">
-              <div className="absolute -top-1.5 right-6 h-3 w-3 rotate-45 border-l border-t border-emerald-200 bg-emerald-50" />
+            <div className="absolute left-0 md:left-auto md:right-0 top-full mt-3 z-50 w-80 max-w-[calc(100vw-2rem)]">
+              <div className="absolute -top-1.5 left-6 md:left-auto md:right-6 h-3 w-3 rotate-45 border-l border-t border-emerald-200 bg-emerald-50" />
               <div className="overflow-hidden rounded-xl border border-emerald-200 bg-white shadow-xl">
                 <div className="flex items-center justify-between bg-emerald-50 px-4 py-2">
                   <div className="text-sm font-semibold text-emerald-800">🖼️ Fitur baru: Kolase Laporan</div>
