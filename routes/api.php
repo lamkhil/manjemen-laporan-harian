@@ -14,6 +14,7 @@ use App\Http\Controllers\ReportPdfController;
 use App\Http\Controllers\StatsController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WhatsappController;
+use App\Http\Controllers\WhatsappMessageController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => response()->json(['status' => 'ok', 'app' => config('app.name')]));
@@ -62,6 +63,15 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('session/logout', [WhatsappController::class, 'logout']);
         Route::post('send-test', [WhatsappController::class, 'sendTest']);
         Route::post('send-report', [WhatsappController::class, 'sendReport']);
+
+        // Pesan terjadwal (sekali/berulang, opsional gambar).
+        Route::get('messages', [WhatsappMessageController::class, 'index']);
+        Route::post('messages', [WhatsappMessageController::class, 'store']);
+        Route::post('messages/{message}', [WhatsappMessageController::class, 'update']); // multipart update
+        Route::delete('messages/{message}', [WhatsappMessageController::class, 'destroy']);
+        Route::post('messages/{message}/toggle', [WhatsappMessageController::class, 'toggle']);
+        Route::post('messages/{message}/send-now', [WhatsappMessageController::class, 'sendNow']);
+        Route::get('messages/{message}/image', [WhatsappMessageController::class, 'image'])->name('whatsapp.message.image');
     });
     Route::get('reports-rekap/verifikasi-teknis/pdf', [ReportPdfController::class, 'rekapVerifikasiDownload']);
     Route::get('reports-rekap/verifikasi-teknis/preview', [ReportPdfController::class, 'rekapVerifikasiPreview']);

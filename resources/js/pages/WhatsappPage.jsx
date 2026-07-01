@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { api } from '../api/client'
 import { notify } from '../lib/toast'
+import WhatsappScheduler from '../components/WhatsappScheduler'
 
 const STATUS_META = {
   WORKING: { label: 'Terhubung', tone: 'bg-emerald-100 text-emerald-700' },
@@ -23,7 +24,7 @@ export default function WhatsappPage() {
   const [qrUrl, setQrUrl] = useState('')
   const [groups, setGroups] = useState([])
   const [loadingGroups, setLoadingGroups] = useState(false)
-  const [selected, setSelected] = useState('')
+  const [selectedIds, setSelectedIds] = useState([])
   const [busy, setBusy] = useState('')
   const qrObjRef = useRef('')
   const pollRef = useRef(null)
@@ -99,7 +100,7 @@ export default function WhatsappPage() {
     if (working) {
       clearInterval(pollRef.current)
       setQrUrl('')
-      setSelected(st?.group_id || '')
+      setSelectedIds((st?.report_groups || []).map((g) => g.id))
       loadGroups()
     }
   }, [working]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -122,10 +123,12 @@ export default function WhatsappPage() {
     if (!window.confirm('Putuskan tautan WhatsApp? Perlu scan ulang untuk mengaktifkan kembali.')) return
     act('logout', () => api.post('/whatsapp/session/logout'), 'Perangkat diputuskan.')
   }
-  const saveGroup = () => {
-    const g = groups.find((x) => x.id === selected)
-    if (!g) return notify('Pilih grup terlebih dahulu.', 'error')
-    act('group', () => api.post('/whatsapp/group', { id: g.id, name: g.name }), `Grup tujuan: ${g.name}`)
+  const toggleGroup = (id) => setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  const saveGroups = () => {
+    const chosen = groups.filter((g) => selectedIds.includes(g.id)).map((g) => ({ id: g.id, name: g.name }))
+    // Sertakan grup tersimpan yang mungkin belum ada di daftar terbaca.
+    ;(st?.report_groups || []).forEach((g) => { if (selectedIds.includes(g.id) && !chosen.find((c) => c.id === g.id)) chosen.push({ id: g.id, name: g.name }) })
+    act('group', () => api.post('/whatsapp/group', { groups: chosen }), `Grup tujuan disimpan (${chosen.length}).`)
   }
   const testSend = () => act('test', () => api.post('/whatsapp/send-test'), 'Pesan uji terkirim ke grup.')
   const sendReport = (type, week) => {
@@ -192,35 +195,43 @@ export default function WhatsappPage() {
         <>
           <div className="card p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <div className="font-semibold text-sm">Grup Tujuan Laporan</div>
+              <div className="font-semibold text-sm">Grup Tujuan Laporan <span className="text-xs font-normal text-slate-400">(bisa pilih banyak)</span></div>
               <button className={btnGhost} disabled={loadingGroups} onClick={loadGroups}>{loadingGroups ? 'Memuat…' : 'Muat Ulang Grup'}</button>
             </div>
-            {st?.group_name && (
-              <div className="text-xs text-slate-500">Tersimpan saat ini: <span className="font-medium text-slate-700">{st.group_name}</span></div>
+            {(st?.report_groups?.length > 0) && (
+              <div className="flex flex-wrap gap-1.5">
+                {st.report_groups.map((g) => (
+                  <span key={g.id} className="px-2 py-0.5 rounded-full text-xs bg-emerald-100 text-emerald-700">{g.name}</span>
+                ))}
+              </div>
             )}
-            <div className="flex flex-col sm:flex-row gap-2">
-              <select className="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm" value={selected} onChange={(e) => setSelected(e.target.value)}>
-                <option value="">— Pilih grup —</option>
-                {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-              </select>
-              <button className={btnPrimary} disabled={busy === 'group' || !selected} onClick={saveGroup}>Simpan Grup</button>
+            <div className="border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-56 overflow-auto">
+              {groups.length === 0 && !loadingGroups && (
+                <div className="p-3 text-xs text-slate-400">Belum ada grup terbaca. Pastikan nomor sudah tergabung di grup & ada aktivitas, lalu Muat Ulang.</div>
+              )}
+              {groups.map((g) => (
+                <label key={g.id} className="flex items-center gap-2 px-3 py-2 text-sm cursor-pointer hover:bg-slate-50">
+                  <input type="checkbox" checked={selectedIds.includes(g.id)} onChange={() => toggleGroup(g.id)} />
+                  <span className="text-slate-700">{g.name}</span>
+                </label>
+              ))}
             </div>
-            {groups.length === 0 && !loadingGroups && (
-              <div className="text-xs text-slate-400">Belum ada grup terbaca. Pastikan nomor sudah tergabung di grup, lalu Muat Ulang.</div>
-            )}
+            <button className={btnPrimary} disabled={busy === 'group'} onClick={saveGroups}>Simpan Grup Tujuan ({selectedIds.length})</button>
           </div>
 
           <div className="card p-4 space-y-3">
             <div className="font-semibold text-sm">Kirim Laporan</div>
-            {!st?.group_id && <div className="text-xs text-amber-600">Pilih &amp; simpan grup tujuan dulu sebelum mengirim.</div>}
+            {!st?.report_groups?.length && <div className="text-xs text-amber-600">Pilih &amp; simpan minimal satu grup tujuan dulu sebelum mengirim.</div>}
             <div className="flex flex-wrap gap-2">
-              <button className={btnGhost} disabled={!st?.group_id || busy.startsWith('test')} onClick={testSend}>Kirim Pesan Uji</button>
-              <button className={btnPrimary} disabled={!st?.group_id || busy.startsWith('send-daily')} onClick={() => sendReport('daily')}>Kirim Harian (hari ini)</button>
-              <button className={btnGhost} disabled={!st?.group_id || busy.startsWith('send-weekly')} onClick={() => sendReport('weekly', 'this')}>Mingguan — Minggu Ini</button>
-              <button className={btnGhost} disabled={!st?.group_id || busy.startsWith('send-weekly')} onClick={() => sendReport('weekly', 'last')}>Mingguan — Minggu Lalu</button>
+              <button className={btnGhost} disabled={!st?.report_groups?.length || busy.startsWith('test')} onClick={testSend}>Kirim Pesan Uji</button>
+              <button className={btnPrimary} disabled={!st?.report_groups?.length || busy.startsWith('send-daily')} onClick={() => sendReport('daily')}>Kirim Harian (hari ini)</button>
+              <button className={btnGhost} disabled={!st?.report_groups?.length || busy.startsWith('send-weekly')} onClick={() => sendReport('weekly', 'this')}>Mingguan — Minggu Ini</button>
+              <button className={btnGhost} disabled={!st?.report_groups?.length || busy.startsWith('send-weekly')} onClick={() => sendReport('weekly', 'last')}>Mingguan — Minggu Lalu</button>
             </div>
-            <div className="text-xs text-slate-400">Pengiriman otomatis harian sudah terjadwal 16:30 WIB ke grup ini (bila terpilih).</div>
+            <div className="text-xs text-slate-400">Pengiriman otomatis harian terjadwal 16:30 WIB ke semua grup tujuan di atas.</div>
           </div>
+
+          <WhatsappScheduler groups={groups} defaultGroups={st?.report_groups || []} working={working} />
         </>
       )}
     </div>

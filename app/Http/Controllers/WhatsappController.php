@@ -45,8 +45,7 @@ class WhatsappController extends Controller
             'configured' => true,
             'status' => $s['status'] ?? 'UNKNOWN',
             'me' => $s['me'] ?? null,
-            'group_id' => $this->wa->targetGroupId(),
-            'group_name' => $this->wa->targetGroupName(),
+            'report_groups' => $this->wa->reportGroups(),
         ]);
     }
 
@@ -120,33 +119,35 @@ class WhatsappController extends Controller
         }
     }
 
-    /** Simpan grup tujuan laporan. */
+    /** Simpan daftar grup tujuan laporan (bisa banyak grup). */
     public function setGroup(Request $request)
     {
         $this->guard($request);
         $data = $request->validate([
-            'id' => ['required', 'string', 'max:120'],
-            'name' => ['nullable', 'string', 'max:200'],
+            'groups' => ['present', 'array'],
+            'groups.*.id' => ['required', 'string', 'max:120'],
+            'groups.*.name' => ['nullable', 'string', 'max:200'],
         ]);
-        $this->wa->setTargetGroup($data['id'], $data['name'] ?? null);
+        $this->wa->setReportGroups($data['groups']);
 
         return response()->json([
             'ok' => true,
-            'group_id' => $this->wa->targetGroupId(),
-            'group_name' => $this->wa->targetGroupName(),
+            'report_groups' => $this->wa->reportGroups(),
         ]);
     }
 
-    /** Kirim pesan uji ke grup tujuan. */
+    /** Kirim pesan uji ke semua grup tujuan. */
     public function sendTest(Request $request)
     {
         $this->guard($request);
-        $group = $this->wa->targetGroupId();
-        abort_unless($group, 422, 'Grup tujuan belum dipilih.');
+        $groups = $this->wa->reportGroupIds();
+        abort_unless($groups !== [], 422, 'Grup tujuan belum dipilih.');
 
-        $this->wa->sendMessage($group, "✅ Uji koneksi WhatsApp\nLaporan Harian DPMPTSP Surabaya siap dikirim ke grup ini.");
+        foreach ($groups as $g) {
+            $this->wa->sendMessage($g, "✅ Uji koneksi WhatsApp\nLaporan Harian DPMPTSP Surabaya siap dikirim ke grup ini.");
+        }
 
-        return response()->json(['ok' => true]);
+        return response()->json(['ok' => true, 'count' => count($groups)]);
     }
 
     /** Pemicu manual kirim laporan ke WhatsApp (harian/mingguan). */

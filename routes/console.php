@@ -39,3 +39,9 @@ Schedule::command('report:telegram')
     ->dailyAt('16:30')
     ->withoutOverlapping()
     ->runInBackground();
+
+// Pesan WhatsApp terjadwal (sekali/berulang) dievaluasi tiap menit (WIB).
+Schedule::command('whatsapp:dispatch-scheduled')
+    ->everyMinute()
+    ->withoutOverlapping()
+    ->runInBackground();

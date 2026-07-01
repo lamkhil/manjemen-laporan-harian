@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\ScheduledMessage;
 use App\Models\Setting;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 /**
@@ -23,6 +25,10 @@ class WhatsappService
 
     protected string $session;
 
+    // Multi grup tujuan laporan: [{id,name}, ...]
+    public const REPORT_GROUPS_KEY = 'whatsapp_report_groups';
+
+    // Legacy (grup tunggal) — dipakai untuk migrasi mundur.
     public const GROUP_ID_KEY = 'whatsapp_group_id';
 
     public const GROUP_NAME_KEY = 'whatsapp_group_name';
@@ -246,27 +252,67 @@ class WhatsappService
         return null;
     }
 
-    /** Grup tujuan laporan yang tersimpan (id) atau null. */
-    public function targetGroupId(): ?string
+    /**
+     * Daftar grup tujuan laporan: [{id,name}, ...]. Kalau belum diset, jatuh
+     * balik ke grup tunggal legacy agar konfigurasi lama tetap jalan.
+     *
+     * @return array<int,array{id:string,name:string}>
+     */
+    public function reportGroups(): array
     {
-        return Setting::get(self::GROUP_ID_KEY);
+        $groups = Setting::get(self::REPORT_GROUPS_KEY);
+        if (is_array($groups) && $groups !== []) {
+            return array_values(array_filter(array_map(function ($g) {
+                $id = is_array($g) ? ($g['id'] ?? null) : null;
+
+                return $id ? ['id' => (string) $id, 'name' => (string) ($g['name'] ?? $id)] : null;
+            }, $groups)));
+        }
+
+        // Legacy: grup tunggal.
+        $legacy = Setting::get(self::GROUP_ID_KEY);
+        if ($legacy) {
+            return [['id' => (string) $legacy, 'name' => (string) (Setting::get(self::GROUP_NAME_KEY) ?: $legacy)]];
+        }
+
+        return [];
     }
 
-    public function targetGroupName(): ?string
+    /** @return array<int,string> */
+    public function reportGroupIds(): array
     {
-        return Setting::get(self::GROUP_NAME_KEY);
+        return array_map(fn ($g) => $g['id'], $this->reportGroups());
     }
 
-    public function setTargetGroup(string $id, ?string $name = null): void
+    /** Grup tujuan default (grup laporan pertama) — dipakai pesan terjadwal tanpa grup. */
+    public function defaultGroupId(): ?string
     {
-        Setting::put(self::GROUP_ID_KEY, $id);
-        Setting::put(self::GROUP_NAME_KEY, $name ?: $id);
+        return $this->reportGroups()[0]['id'] ?? null;
     }
 
-    /** Siap kirim laporan bila terkonfigurasi & grup tujuan sudah dipilih. */
+    /** @param array<int,array{id:string,name:string}> $groups */
+    public function setReportGroups(array $groups): void
+    {
+        $clean = [];
+        foreach ($groups as $g) {
+            $id = is_array($g) ? ($g['id'] ?? null) : null;
+            if (! $id) {
+                continue;
+            }
+            $clean[(string) $id] = ['id' => (string) $id, 'name' => (string) ($g['name'] ?? $id)];
+        }
+        $clean = array_values($clean);
+        Setting::put(self::REPORT_GROUPS_KEY, $clean);
+
+        // Sinkron legacy (grup pertama) demi kompatibilitas.
+        Setting::put(self::GROUP_ID_KEY, $clean[0]['id'] ?? null);
+        Setting::put(self::GROUP_NAME_KEY, $clean[0]['name'] ?? null);
+    }
+
+    /** Siap kirim laporan bila terkonfigurasi & minimal 1 grup dipilih. */
     public function isReadyForReports(): bool
     {
-        return $this->isConfigured() && ! empty($this->targetGroupId());
+        return $this->isConfigured() && $this->reportGroups() !== [];
     }
 
     /**
@@ -300,6 +346,56 @@ class WhatsappService
         }
 
         return (array) $res->json();
+    }
+
+    /**
+     * Kirim gambar ke chat/grup via WAHA /api/sendImage (base64).
+     *
+     * @return array<string,mixed>
+     */
+    public function sendImage(string $chatId, string $bytes, ?string $caption = null, string $mime = 'image/jpeg', string $filename = 'image.jpg'): array
+    {
+        $this->ensure();
+        $payload = [
+            'session' => $this->session,
+            'chatId' => $chatId,
+            'file' => [
+                'mimetype' => $mime,
+                'filename' => $filename,
+                'data' => base64_encode($bytes),
+            ],
+        ];
+        if ($caption !== null && $caption !== '') {
+            $payload['caption'] = mb_substr($caption, 0, 1024);
+        }
+
+        $res = $this->http(120)->post('/api/sendImage', $payload);
+        if (! $res->ok()) {
+            throw new RuntimeException('WhatsApp sendImage gagal: '.$res->body());
+        }
+
+        return (array) $res->json();
+    }
+
+    /**
+     * Kirim pesan terjadwal (teks &/atau gambar) ke grupnya (atau grup default).
+     * Gambar tersimpan di disk 'local' (folder whatsapp/).
+     */
+    public function deliverScheduled(ScheduledMessage $m): void
+    {
+        $chatId = $m->target_group_id ?: $this->defaultGroupId();
+        if (! $chatId) {
+            throw new RuntimeException('Grup tujuan pesan belum ditentukan.');
+        }
+
+        if ($m->image_path && Storage::disk('local')->exists($m->image_path)) {
+            $bytes = Storage::disk('local')->get($m->image_path);
+            $this->sendImage($chatId, $bytes, $m->text, $m->image_mime ?: 'image/jpeg', basename($m->image_path));
+        } elseif (filled($m->text)) {
+            $this->sendMessage($chatId, $m->text);
+        } else {
+            throw new RuntimeException('Pesan kosong (tanpa teks/gambar).');
+        }
     }
 
     /**

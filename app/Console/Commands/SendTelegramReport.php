@@ -67,10 +67,10 @@ class SendTelegramReport extends Command
             return self::FAILURE;
         }
 
-        $waGroup = $wa->targetGroupId();
+        $waGroups = $wa->reportGroupIds();
 
-        // Kirim satu file ke semua saluran aktif → [terkirim, gagal].
-        $dispatch = function (string $file, string $label, string $sub) use ($tg, $wa, $useTg, $useWa, $chatId, $waGroup): array {
+        // Kirim satu file ke semua saluran & semua grup aktif → [terkirim, gagal].
+        $dispatch = function (string $file, string $label, string $sub) use ($tg, $wa, $useTg, $useWa, $chatId, $waGroups): array {
             $sent = 0;
             $failed = 0;
             if ($useTg) {
@@ -83,12 +83,14 @@ class SendTelegramReport extends Command
                 }
             }
             if ($useWa) {
-                try {
-                    $wa->sendDocument($waGroup, $file, "*{$label}*\n{$sub}", basename($file));
-                    $sent++;
-                } catch (Throwable $e) {
-                    $this->error("WhatsApp gagal {$label}: ".$e->getMessage());
-                    $failed++;
+                foreach ($waGroups as $g) {
+                    try {
+                        $wa->sendDocument($g, $file, "*{$label}*\n{$sub}", basename($file));
+                        $sent++;
+                    } catch (Throwable $e) {
+                        $this->error("WhatsApp gagal {$label} ({$g}): ".$e->getMessage());
+                        $failed++;
+                    }
                 }
             }
 
