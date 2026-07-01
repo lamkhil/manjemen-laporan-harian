@@ -27,7 +27,7 @@ class PhotosRelationManager extends RelationManager
             ->components([
                 FileUpload::make('path')
                     ->label('Foto / Berkas')
-                    ->disk('public')
+                    ->disk(\App\Models\ReportItemPhoto::disk())
                     ->directory('report-photos')
                     ->image()
                     ->imageEditor()

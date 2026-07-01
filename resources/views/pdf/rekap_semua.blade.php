@@ -246,8 +246,9 @@
             </td>
             <td class="photo">
               @foreach($it->photos as $ph)
-                @if($ph->is_image && $ph->path && Storage::disk('public')->exists($ph->path))
-                  <img src="{{ Storage::disk('public')->path($ph->path) }}">
+                @php $abs = $ph->is_image ? $ph->localPath() : null; @endphp
+                @if($abs && file_exists($abs))
+                  <img src="{{ $abs }}">
                 @elseif($ph->is_link)
                   <div class="sub">🔗 {{ $ph->original_name ?: 'Lampiran' }}</div>
                 @endif

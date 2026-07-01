@@ -140,8 +140,8 @@
                 @if($item->photos && $item->photos->count() > 0)
                   <div class="photo-grid">
                     @foreach($item->photos as $photo)
-                      @php $abs = storage_path('app/public/' . $photo->path); @endphp
-                      @if($photo->path && file_exists($abs))
+                      @php $abs = $photo->localPath(); @endphp
+                      @if($abs && file_exists($abs))
                         <img src="{{ $abs }}">
                       @endif
                     @endforeach

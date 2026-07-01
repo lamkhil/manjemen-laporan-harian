@@ -17,6 +17,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Disk Lampiran (foto/berkas laporan)
+    |--------------------------------------------------------------------------
+    |
+    | Disk tujuan penyimpanan lampiran laporan (foto/berkas). Default "public"
+    | (lokal). Set LAMPIRAN_DISK=s3 untuk memindahkannya ke object storage.
+    |
+    */
+
+    'lampiran_disk' => env('LAMPIRAN_DISK', 'public'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Filesystem Disks
     |--------------------------------------------------------------------------
     |
@@ -56,6 +68,9 @@ return [
             'url' => env('AWS_URL'),
             'endpoint' => env('AWS_ENDPOINT'),
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+            // Prefix agar tak tabrakan dengan aplikasi lain di bucket yang sama.
+            'root' => env('AWS_ROOT', ''),
+            'visibility' => 'public',
             'throw' => false,
             'report' => false,
         ],

@@ -321,7 +321,7 @@ class AktivitasController extends Controller
         $this->authorizeAccess($request, $aktivita, write: true);
 
         foreach ($aktivita->photos as $photo) {
-            if ($photo->path) { Storage::disk('public')->delete($photo->path); }
+            if ($photo->path) { Storage::disk(ReportItemPhoto::disk())->delete($photo->path); }
         }
 
         $reportId = $aktivita->report_id;
@@ -369,7 +369,7 @@ class AktivitasController extends Controller
         }
 
         $file = $request->file('photo');
-        $path = $file->store('reports/' . $item->report_id, 'public');
+        $path = $file->store('reports/' . $item->report_id, ReportItemPhoto::disk());
 
         return ReportItemPhoto::create([
             'report_item_id' => $item->id,
@@ -386,7 +386,7 @@ class AktivitasController extends Controller
         $this->authorizeAccess($request, $aktivita, write: true);
         abort_unless($photo->report_item_id === $aktivita->id, 404);
 
-        if ($photo->path) { Storage::disk('public')->delete($photo->path); }
+        if ($photo->path) { Storage::disk(ReportItemPhoto::disk())->delete($photo->path); }
         $photo->delete();
 
         return response()->json(['message' => 'deleted']);

@@ -121,7 +121,7 @@ class ReportController extends Controller
         DB::transaction(function () use ($report) {
             foreach ($report->items as $item) {
                 foreach ($item->photos as $photo) {
-                    if ($photo->path) { Storage::disk('public')->delete($photo->path); }
+                    if ($photo->path) { Storage::disk(ReportItemPhoto::disk())->delete($photo->path); }
                 }
             }
             $report->delete();
@@ -218,7 +218,7 @@ class ReportController extends Controller
         abort_unless($item->report_id === $report->id, 404);
 
         foreach ($item->photos as $photo) {
-            if ($photo->path) { Storage::disk('public')->delete($photo->path); }
+            if ($photo->path) { Storage::disk(ReportItemPhoto::disk())->delete($photo->path); }
         }
         $item->delete();
 
@@ -248,7 +248,7 @@ class ReportController extends Controller
             ]);
         } else {
             $file = $request->file('photo');
-            $path = $file->store('reports/' . $report->id, 'public');
+            $path = $file->store('reports/' . $report->id, ReportItemPhoto::disk());
             $photo = ReportItemPhoto::create([
                 'report_item_id' => $item->id,
                 'path' => $path,
@@ -267,7 +267,7 @@ class ReportController extends Controller
         $this->authorizeAccess($request, $report, write: true);
         abort_unless($item->report_id === $report->id && $photo->report_item_id === $item->id, 404);
 
-        if ($photo->path) { Storage::disk('public')->delete($photo->path); }
+        if ($photo->path) { Storage::disk(ReportItemPhoto::disk())->delete($photo->path); }
         $photo->delete();
 
         return response()->json(['message' => 'deleted']);

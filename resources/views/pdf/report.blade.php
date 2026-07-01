@@ -215,9 +215,9 @@
             <div class="photo-grid">
               @foreach($item->photos as $photo)
                 @php
-                  $abs = storage_path('app/public/' . $photo->path);
+                  $abs = $photo->localPath();
                 @endphp
-                @if($photo->path && file_exists($abs))
+                @if($abs && file_exists($abs))
                   <img src="{{ $abs }}">
                 @endif
               @endforeach
