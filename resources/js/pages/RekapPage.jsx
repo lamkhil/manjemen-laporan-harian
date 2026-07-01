@@ -82,14 +82,15 @@ export default function RekapPage() {
   const to = period.rekapTo
   const [sendingTg, setSendingTg] = useState(false)
 
-  // Kirim laporan harian (Pengunjung Online, Verifikasi, SPP, Klinik, Penanaman)
-  // ke grup Telegram untuk tanggal terpilih. Hanya admin.
-  const kirimTelegram = async () => {
+  // Kirim laporan ke grup Telegram. type 'daily' = 5 file rekap harian (tanggal
+  // terpilih); type 'weekly' = Rekap Semua minggu ini/lalu. Hanya admin.
+  const kirimTelegram = async ({ type = 'daily', week, confirmMsg } = {}) => {
     if (sendingTg) return
-    if (!window.confirm(`Kirim laporan harian tanggal ${from} ke grup Telegram?`)) return
+    if (confirmMsg && !window.confirm(confirmMsg)) return
     setSendingTg(true)
     try {
-      await api.post('/reports-rekap/telegram', { date: from, include_weekly: from !== to })
+      const body = type === 'weekly' ? { type: 'weekly', week } : { type: 'daily', date: from }
+      await api.post('/reports-rekap/telegram', body)
       notify('Laporan terkirim ke grup Telegram.', 'success')
     } catch (e) {
       notify(e?.response?.data?.message || e.message || 'Gagal mengirim ke Telegram.', 'error')
@@ -123,14 +124,11 @@ export default function RekapPage() {
         </div>
         <div className="flex items-center gap-2">
           {isAdmin && (
-            <button
-              onClick={kirimTelegram}
-              disabled={sendingTg}
-              title="Kirim laporan harian ke grup Telegram"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-sm font-medium px-3 py-2 disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
-            >
-              {sendingTg ? '⏳ Mengirim…' : '✈️ Kirim ke Telegram'}
-            </button>
+            <ActionGroup label={sendingTg ? 'Mengirim…' : 'Kirim ke Telegram'} icon="✈️" items={[
+              { label: 'Rekap Harian (tanggal terpilih)', icon: '📄', onClick: () => kirimTelegram({ type: 'daily', confirmMsg: `Kirim laporan harian tanggal ${from} ke grup Telegram?` }) },
+              { label: 'Rekap Mingguan — Minggu Ini', icon: '📅', onClick: () => kirimTelegram({ type: 'weekly', week: 'this', confirmMsg: 'Kirim Rekap Semua MINGGU INI (Senin–hari ini) ke grup Telegram?' }) },
+              { label: 'Rekap Mingguan — Minggu Lalu', icon: '🗓️', onClick: () => kirimTelegram({ type: 'weekly', week: 'last', confirmMsg: 'Kirim Rekap Semua MINGGU LALU (Senin–Minggu) ke grup Telegram?' }) },
+            ]} />
           )}
           <ActionGroup label="Export" icon="⬇️" items={[
             { label: 'Pratinjau Semua (PDF Gabungan)', icon: '👁️', onClick: previewSemua },

@@ -25,6 +25,9 @@ class SendTelegramReport extends Command
     protected $signature = 'report:telegram
         {--date= : Tanggal laporan YYYY-MM-DD (default: hari ini WIB)}
         {--weekly : Paksa sertakan Rekap Semua mingguan}
+        {--weekly-only : Hanya kirim Rekap Semua mingguan (tanpa file harian)}
+        {--from= : Awal periode mingguan YYYY-MM-DD (default: Senin minggu ini)}
+        {--to= : Akhir periode mingguan YYYY-MM-DD (default: tanggal laporan)}
         {--daily-only : Hanya kirim file harian (tanpa mingguan)}
         {--chat= : Override chat_id tujuan}';
 
@@ -68,26 +71,32 @@ class SendTelegramReport extends Command
         $sent = 0;
         $failed = 0;
 
-        foreach (self::DAILY as $r) {
-            try {
-                $file = $this->buildPdf($pdf, $admin, $r['method'], ['from' => $tgl, 'to' => $tgl], "{$r['slug']}-{$tgl}.pdf");
-                $tg->sendDocument($chatId, $file, "<b>{$r['label']}</b>\nTanggal: {$tglLabel}", basename($file));
-                @unlink($file);
-                $this->info("Terkirim: {$r['label']}");
-                $sent++;
-            } catch (Throwable $e) {
-                $this->error("Gagal {$r['label']}: ".$e->getMessage());
-                $failed++;
+        $weeklyOnly = (bool) $this->option('weekly-only');
+
+        if (! $weeklyOnly) {
+            foreach (self::DAILY as $r) {
+                try {
+                    $file = $this->buildPdf($pdf, $admin, $r['method'], ['from' => $tgl, 'to' => $tgl], "{$r['slug']}-{$tgl}.pdf");
+                    $tg->sendDocument($chatId, $file, "<b>{$r['label']}</b>\nTanggal: {$tglLabel}", basename($file));
+                    @unlink($file);
+                    $this->info("Terkirim: {$r['label']}");
+                    $sent++;
+                } catch (Throwable $e) {
+                    $this->error("Gagal {$r['label']}: ".$e->getMessage());
+                    $failed++;
+                }
             }
         }
 
-        // Mingguan tiap Jumat (atau --weekly), kecuali --daily-only.
-        if (! $this->option('daily-only') && ($this->option('weekly') || $date->isFriday())) {
-            $from = $date->copy()->startOfWeek(Carbon::MONDAY);
-            $periode = $this->tanggalIndo($from).' s.d. '.$tglLabel;
+        // Mingguan: --weekly-only, atau (tanpa --daily-only) tiap Jumat / --weekly.
+        if ($weeklyOnly || (! $this->option('daily-only') && ($this->option('weekly') || $date->isFriday()))) {
+            $from = $this->option('from') ? Carbon::parse($this->option('from'))->startOfDay() : $date->copy()->startOfWeek(Carbon::MONDAY);
+            $to = $this->option('to') ? Carbon::parse($this->option('to'))->startOfDay() : $date;
+            $tglW = $to->toDateString();
+            $periode = $this->tanggalIndo($from).' s.d. '.$this->tanggalIndo($to);
             try {
                 $file = $this->buildPdf($pdf, $admin, 'rekapSemuaDownload',
-                    ['from' => $from->toDateString(), 'to' => $tgl], "rekap-semua-{$from->toDateString()}-sd-{$tgl}.pdf");
+                    ['from' => $from->toDateString(), 'to' => $tglW], "rekap-semua-{$from->toDateString()}-sd-{$tglW}.pdf");
                 $tg->sendDocument($chatId, $file, "<b>Rekap Semua (Mingguan)</b>\nPeriode: {$periode}", basename($file));
                 @unlink($file);
                 $this->info('Terkirim: Rekap Semua (Mingguan)');
