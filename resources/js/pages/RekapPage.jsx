@@ -74,11 +74,29 @@ function CountTable({ title, label, rows, renderName }) {
 
 export default function RekapPage() {
   const user = getStoredUser()
+  const isAdmin = user?.role === 'admin'
   const today = new Date().toISOString().slice(0, 10)
 
   const [period, setPeriod] = useState({ rekapFrom: today, rekapTo: today })
   const from = period.rekapFrom
   const to = period.rekapTo
+  const [sendingTg, setSendingTg] = useState(false)
+
+  // Kirim laporan harian (Pengunjung Online, Verifikasi, SPP, Klinik, Penanaman)
+  // ke grup Telegram untuk tanggal terpilih. Hanya admin.
+  const kirimTelegram = async () => {
+    if (sendingTg) return
+    if (!window.confirm(`Kirim laporan harian tanggal ${from} ke grup Telegram?`)) return
+    setSendingTg(true)
+    try {
+      await api.post('/reports-rekap/telegram', { date: from, include_weekly: from !== to })
+      notify('Laporan terkirim ke grup Telegram.', 'success')
+    } catch (e) {
+      notify(e?.response?.data?.message || e.message || 'Gagal mengirim ke Telegram.', 'error')
+    } finally {
+      setSendingTg(false)
+    }
+  }
 
   const suffix = from === to ? from : `${from}-sd-${to}`
   const exportRingkas = () => downloadFile(`/reports-rekap/pdf?from=${from}&to=${to}`, `rekap-${suffix}.pdf`).catch((e) => notify(e.message || 'Gagal mengunduh ringkasan.', 'error'))
@@ -103,12 +121,24 @@ export default function RekapPage() {
           <h1 className="text-xl font-bold">Rekap</h1>
           <p className="text-sm text-slate-500">Ringkasan angka dan seluruh laporan per periode dalam satu halaman.</p>
         </div>
-        <ActionGroup label="Export" icon="⬇️" items={[
-          { label: 'Pratinjau Semua (PDF Gabungan)', icon: '👁️', onClick: previewSemua },
-          { label: 'Unduh Semua (PDF Gabungan)', icon: '📚', onClick: exportSemua },
-          { label: 'Ringkas (PDF rekap)', icon: '📋', onClick: exportRingkas },
-          { label: 'Detail (Excel)', icon: '🧾', onClick: exportDetail },
-        ]} />
+        <div className="flex items-center gap-2">
+          {isAdmin && (
+            <button
+              onClick={kirimTelegram}
+              disabled={sendingTg}
+              title="Kirim laporan harian ke grup Telegram"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-sm font-medium px-3 py-2 disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+            >
+              {sendingTg ? '⏳ Mengirim…' : '✈️ Kirim ke Telegram'}
+            </button>
+          )}
+          <ActionGroup label="Export" icon="⬇️" items={[
+            { label: 'Pratinjau Semua (PDF Gabungan)', icon: '👁️', onClick: previewSemua },
+            { label: 'Unduh Semua (PDF Gabungan)', icon: '📚', onClick: exportSemua },
+            { label: 'Ringkas (PDF rekap)', icon: '📋', onClick: exportRingkas },
+            { label: 'Detail (Excel)', icon: '🧾', onClick: exportDetail },
+          ]} />
+        </div>
       </div>
 
       <PeriodFilter onChange={setPeriod} />

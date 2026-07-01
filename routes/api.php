@@ -48,6 +48,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('reports-rekap/preview', [ReportPdfController::class, 'rekapPreview']);
     Route::get('reports-rekap/semua/pdf', [ReportPdfController::class, 'rekapSemuaDownload']);
     Route::get('reports-rekap/semua/preview', [ReportPdfController::class, 'rekapSemuaPreview']);
+    Route::post('reports-rekap/telegram', [ReportPdfController::class, 'sendTelegram']);
     Route::get('reports-rekap/verifikasi-teknis/pdf', [ReportPdfController::class, 'rekapVerifikasiDownload']);
     Route::get('reports-rekap/verifikasi-teknis/preview', [ReportPdfController::class, 'rekapVerifikasiPreview']);
     Route::get('reports-rekap/verifikasi-teknis/data', [ReportPdfController::class, 'rekapVerifikasiData']);

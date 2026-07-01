@@ -11,6 +11,7 @@ use App\Models\SubBidang;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -227,6 +228,31 @@ class ReportPdfController extends Controller
         $name = ($from && $from === $to) ? "rekap-semua-$from.pdf" : "rekap-semua-$from-sd-$to.pdf";
 
         return $pdf->stream($name);
+    }
+
+    /**
+     * Kirim laporan PDF ke grup Telegram sekarang (on-demand), untuk tanggal
+     * terpilih. Hanya admin. Menjalankan command report:telegram.
+     */
+    public function sendTelegram(Request $request)
+    {
+        abort_unless($request->user()?->role === 'admin', 403, 'Hanya admin.');
+
+        $date = $request->input('date') ?: Carbon::now('Asia/Jakarta')->toDateString();
+        $args = ['--date' => $date];
+        if ($request->boolean('include_weekly')) {
+            $args['--weekly'] = true;
+        } else {
+            $args['--daily-only'] = true;
+        }
+
+        $code = Artisan::call('report:telegram', $args);
+        $output = trim(Artisan::output());
+
+        return response()->json([
+            'ok' => $code === 0,
+            'output' => $output,
+        ], $code === 0 ? 200 : 500);
     }
 
     protected function rekapSemuaPayload(Request $request): array
