@@ -76,7 +76,7 @@ class SendTelegramReport extends Command
         if (! $weeklyOnly) {
             foreach (self::DAILY as $r) {
                 try {
-                    $file = $this->buildPdf($pdf, $admin, $r['method'], ['from' => $tgl, 'to' => $tgl, 'collage' => 0], "{$r['slug']}-{$tgl}.pdf");
+                    $file = $this->buildPdf($pdf, $admin, $r['method'], ['from' => $tgl, 'to' => $tgl], "{$r['slug']}-{$tgl}.pdf");
                     $tg->sendDocument($chatId, $file, "<b>{$r['label']}</b>\nTanggal: {$tglLabel}", basename($file));
                     @unlink($file);
                     $this->info("Terkirim: {$r['label']}");

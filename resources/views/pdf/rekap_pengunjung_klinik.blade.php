@@ -30,6 +30,11 @@
   <h3>Periode: {{ $range_label }}</h3>
 </div>
 
+@if(!empty($collage_img))
+  <div style="font-weight:700; font-size:12px; color:#0c4a6e; background:#e0f2fe; padding:4px 8px; border-radius:3px; margin-bottom:6px;">Dokumentasi Pelayanan Klinik Investasi</div>
+  <img src="{{ $collage_img }}" style="width:100%; max-width:620px; display:block; margin:2px 0 12px;">
+@endif
+
 @if(count($rows) === 0)
   <div class="muted" style="text-align:center; padding: 40px 0;">Tidak ada data pengunjung Klinik Investasi pada periode tersebut.</div>
 @else
@@ -71,8 +76,6 @@
     </tbody>
   </table>
 @endif
-
-@include('pdf._collage', ['collage' => $collage ?? []])
 
 <script type="text/php">
 if (isset($pdf)) {

@@ -800,6 +800,7 @@ class ReportPdfController extends Controller
         };
 
         $itemsBySub = $items->groupBy('sub_bidang_id');
+        $collageOn = $request->boolean('collage', true);
 
         $locations = [];
 
@@ -858,6 +859,7 @@ class ReportPdfController extends Controller
                 'rows' => $rows->values()->all(),
                 'col_totals' => array_values($colTotals),
                 'total' => (int) $subItems->sum('jumlah'),
+                'collage_img' => $collageOn ? $this->collageImage($subItems, false) : null,
             ];
         }
 
@@ -919,7 +921,6 @@ class ReportPdfController extends Controller
             'range_label' => $rangeLabel,
             'days' => $days->all(),
             'locations' => $locations,
-            'collage' => $request->boolean('collage', true) ? $this->collagePaths($items, 16, false) : [],
         ];
     }
 
@@ -1348,7 +1349,7 @@ class ReportPdfController extends Controller
             'rows' => $rows->values()->all(),
             'col_totals' => array_values($colTotals),
             'grand_total' => (int) $grand,
-            'collage' => $request->boolean('collage', true) ? $this->collagePaths($items, 16, false) : [],
+            'collage_img' => $request->boolean('collage', true) ? $this->collageImage($items, false) : null,
         ];
     }
 
@@ -1866,6 +1867,67 @@ class ReportPdfController extends Controller
             ->all();
     }
 
+    /**
+     * Kolase dokumentasi sebagai data-URI PNG (center-crop via GD, jadi TIDAK
+     * ke-stretch di DomPDF). Null bila tak ada foto → section foto bisa disembunyikan.
+     */
+    protected function collageImage(\Illuminate\Support\Collection $items, bool $serviceOnly = true, int $max = 8): ?string
+    {
+        $paths = $this->collagePaths($items, $max, $serviceOnly);
+        if (empty($paths)) {
+            return null;
+        }
+
+        return 'data:image/png;base64,'.base64_encode($this->buildCollageStrip($paths));
+    }
+
+    /**
+     * Grid PNG adaptif dari daftar path foto (kolom = min(4, jumlah), baris secukupnya),
+     * center-crop tiap sel, tanpa sel kosong. Untuk kolase inline di rekap.
+     */
+    protected function buildCollageStrip(array $absPaths): string
+    {
+        $n = count($absPaths);
+        $cols = max(1, min(4, $n));
+        $rows = (int) ceil($n / $cols);
+        $cell = 300;
+        $gap = 6;
+        $pad = 6;
+        $w = $pad * 2 + $cols * $cell + ($cols - 1) * $gap;
+        $h = $pad * 2 + $rows * $cell + ($rows - 1) * $gap;
+
+        $canvas = imagecreatetruecolor($w, $h);
+        imagefill($canvas, 0, 0, imagecolorallocate($canvas, 255, 255, 255));
+        $border = imagecolorallocate($canvas, 203, 213, 225);
+
+        foreach ($absPaths as $idx => $path) {
+            $r = intdiv($idx, $cols);
+            $c = $idx % $cols;
+            $x = $pad + $c * ($cell + $gap);
+            $y = $pad + $r * ($cell + $gap);
+
+            $src = @imagecreatefromstring((string) @file_get_contents($path));
+            if (! $src) {
+                continue;
+            }
+            $sw = imagesx($src);
+            $sh = imagesy($src);
+            $side = min($sw, $sh);
+            $sx = intdiv($sw - $side, 2);
+            $sy = intdiv($sh - $side, 2);
+            imagecopyresampled($canvas, $src, $x, $y, $sx, $sy, $cell, $cell, $side, $side);
+            imagedestroy($src);
+            imagerectangle($canvas, $x, $y, $x + $cell, $y + $cell, $border);
+        }
+
+        ob_start();
+        imagepng($canvas);
+        $png = (string) ob_get_clean();
+        imagedestroy($canvas);
+
+        return $png;
+    }
+
     /** Susun kolase 4×4 (PNG) dari daftar path foto; center-crop tiap sel. */
     protected function buildCollagePng(array $absPaths): string
     {
@@ -1999,7 +2061,7 @@ class ReportPdfController extends Controller
             'rows' => $rows,
             'extra' => $extra,
             'total' => (int) $pemohon->sum('jumlah'),
-            'collage' => $this->collagePaths($items),
+            'collage_img' => $this->collageImage($items, true, 12),
             'from' => $from,
             'to' => $to,
         ];

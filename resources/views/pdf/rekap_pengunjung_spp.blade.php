@@ -34,6 +34,10 @@
 @else
   @foreach($locations as $loc)
     <div class="loc-block">
+      @if(!empty($loc['collage_img']))
+        <div class="loc-cap">Dokumentasi Pelayanan {{ $loc['name'] }}</div>
+        <img src="{{ $loc['collage_img'] }}" style="width:100%; max-width:620px; display:block; margin:2px 0 8px;">
+      @endif
       <div class="loc-cap">Daftar Jumlah Pengunjung {{ $loc['name'] }}</div>
       <table class="rk">
         <thead>
@@ -70,8 +74,6 @@
     </div>
   @endforeach
 @endif
-
-@include('pdf._collage', ['collage' => $collage ?? []])
 
 <script type="text/php">
 if (isset($pdf)) {

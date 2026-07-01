@@ -24,20 +24,9 @@
 </head>
 <body>
 
-@if(count($collage ?? []) > 0)
+@if(!empty($collage_img))
 <div class="photo-collage">
-  <table>
-    @foreach(array_chunk($collage, 4) as $row)
-      <tr>
-        @foreach($row as $abs)
-          <td style="width:25%; padding:2px;">
-            <img src="{{ $abs }}" style="width:100%; height:110px; object-fit:cover; border:1px solid #e5e7eb;">
-          </td>
-        @endforeach
-        @for($k = count($row); $k < 4; $k++)<td style="width:25%;"></td>@endfor
-      </tr>
-    @endforeach
-  </table>
+  <img src="{{ $collage_img }}" style="width:100%; display:block;">
 </div>
 @endif
 
