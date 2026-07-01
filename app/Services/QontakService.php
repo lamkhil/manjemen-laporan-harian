@@ -163,6 +163,113 @@ class QontakService
     }
 
     /**
+     * Rekap percakapan AKTIF per tanggal dengan model "span": tiap room dihitung
+     * +1 pada SETIAP hari sejak created_at s/d last_activity_at (inklusif). Karena
+     * resolved_at tak pernah diisi di instansi ini, last_activity_at (pesan terakhir)
+     * dipakai sebagai penanda akhir percakapan.
+     *
+     * Enumerasi penuh via paginasi OFFSET (bukan cursor — cursor /rooms bergerak per
+     * timestamp aktivitas dan berdedup berat). Halaman /rooms terurut last_activity
+     * menurun, jadi begitu satu halaman seluruhnya beraktivitas < $awal, sisanya pasti
+     * lebih lama → berhenti (hemat panggilan untuk rentang pendek).
+     *
+     * Breakdown per layanan (tag terakhir tiap room) ikut disebar ke tiap hari aktif
+     * agar totalnya konsisten dengan jumlah. $channel mis. "wa_cloud" (Takon Sobat).
+     *
+     * @return array<string,array{breakdown:array<string,int>,untagged:int,total:int}>
+     *         Key = tanggal Y-m-d (UTC, selaras created_at API).
+     */
+    public function activeRoomsByDate(Carbon $awal, Carbon $akhir, ?string $channel = 'wa_cloud', int $maxPages = 200): array
+    {
+        if (! $this->isConfigured()) {
+            return [];
+        }
+
+        $awalDate = $awal->copy()->startOfDay();
+        $akhirDate = $akhir->copy()->startOfDay();
+        $byDate = [];
+
+        for ($offset = 1; $offset <= $maxPages; $offset++) {
+            $params = ['limit' => 100, 'offset' => $offset];
+            if ($channel) {
+                $params['channel'] = $channel;
+            }
+
+            $response = Http::withToken($this->token)->timeout(60)->retry(3, 800)
+                ->get($this->baseUrl.'/rooms', $params);
+            if ($response->failed()) {
+                break;
+            }
+
+            $rooms = $response->json('data') ?? [];
+            if (empty($rooms)) {
+                break;
+            }
+
+            $pageMaxLast = null; // last_activity terbesar di halaman (untuk early-stop)
+            foreach ($rooms as $room) {
+                $createdRaw = $room['created_at'] ?? null;
+                if (! $createdRaw) {
+                    continue;
+                }
+                $lastRaw = $room['last_activity_at'] ?? $room['last_message_at'] ?? $createdRaw;
+
+                try {
+                    $start = Carbon::parse($createdRaw)->startOfDay();
+                    $end = Carbon::parse($lastRaw ?: $createdRaw)->startOfDay();
+                } catch (\Throwable $e) {
+                    continue;
+                }
+                if ($end->lt($start)) {
+                    $end = $start->copy();
+                }
+                if ($pageMaxLast === null || $end->gt($pageMaxLast)) {
+                    $pageMaxLast = $end->copy();
+                }
+
+                // Potong span ke irisan [awal, akhir].
+                $spanStart = $start->lt($awalDate) ? $awalDate->copy() : $start;
+                $spanEnd = $end->gt($akhirDate) ? $akhirDate->copy() : $end;
+                if ($spanStart->gt($spanEnd)) {
+                    continue; // percakapan tak menyentuh rentang
+                }
+
+                $tags = $room['tags'] ?? [];
+                $slug = null;
+                if (! empty($tags)) {
+                    $last = end($tags);
+                    $slug = is_array($last) ? ($last['name'] ?? json_encode($last)) : (string) $last;
+                }
+
+                for ($d = $spanStart->copy(); $d->lte($spanEnd); $d->addDay()) {
+                    $key = $d->toDateString();
+                    $byDate[$key] ??= ['breakdown' => [], 'untagged' => 0, 'total' => 0];
+                    $byDate[$key]['total']++;
+                    if ($slug === null) {
+                        $byDate[$key]['untagged']++;
+                    } else {
+                        $byDate[$key]['breakdown'][$slug] = ($byDate[$key]['breakdown'][$slug] ?? 0) + 1;
+                    }
+                }
+            }
+
+            // Seluruh halaman ini sudah beraktivitas sebelum $awal → hentikan.
+            if ($pageMaxLast !== null && $pageMaxLast->lt($awalDate)) {
+                break;
+            }
+            if (count($rooms) < 100) {
+                break;
+            }
+        }
+
+        foreach ($byDate as &$d) {
+            arsort($d['breakdown']);
+        }
+
+        return $byDate;
+    }
+
+    /**
      * Kirim pesan WhatsApp (text atau file) ke sebuah room.
      *
      * @return array<string,mixed>

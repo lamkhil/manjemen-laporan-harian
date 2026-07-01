@@ -16,8 +16,10 @@ use Throwable;
 
 /**
  * Sinkronisasi percakapan TAKON SOBAT dari Mekari Qontak ke laporan harian
- * "Pengunjung Online MPP". Sumber: jumlah room (percakapan) baru per tanggal
- * pada channel wa_cloud (Takon Sobat). Pivot per tanggal: di-upsert ke baris
+ * "Pengunjung Online MPP". Sumber: jumlah room (percakapan) AKTIF per tanggal
+ * pada channel wa_cloud (Takon Sobat), model "span" — tiap room dihitung pada
+ * setiap hari sejak created_at s/d last_activity_at (resolved_at tak pernah diisi,
+ * jadi last_activity_at jadi penanda akhir). Pivot per tanggal: di-upsert ke baris
  * jenis layanan TAKON SOBAT (persis satu item per tanggal, tidak ganda).
  */
 class SyncTakonSobatVisitors extends Command
@@ -84,40 +86,53 @@ class SyncTakonSobatVisitors extends Command
         $bidangId = $sub->bidang_id;
 
         $channel = (string) config('services.qontak.takon_channel', '');
-        $channelLabel = $channel !== '' ? $channel : 'semua channel';
-        $this->info("Menarik percakapan TAKON SOBAT ({$channelLabel}) {$awal->toDateString()} s.d. {$akhir->toDateString()} ...");
+        $channelLabel = $channel !== '' ? $channel : 'wa_cloud';
+        $this->info("Menarik percakapan AKTIF TAKON SOBAT ({$channelLabel}) {$awal->toDateString()} s.d. {$akhir->toDateString()} ...");
 
+        // Model "span": tiap room dihitung pada setiap hari created_at s/d
+        // last_activity_at. $byDate berisi total + breakdown per layanan per tanggal.
         try {
-            $rows = $qontak->dailyNewRooms($awal, $akhir, $channel);
+            $byDate = $qontak->activeRoomsByDate($awal, $akhir, $channel !== '' ? $channel : 'wa_cloud');
         } catch (Throwable $e) {
             $this->error('Gagal mengambil data TAKON SOBAT: '.$e->getMessage());
 
             return self::FAILURE;
         }
 
-        if (empty($rows)) {
-            $this->warn('Tidak ada data TAKON SOBAT pada rentang ini.');
-
-            return self::SUCCESS;
+        // Baris harian = jumlah percakapan aktif per tanggal dalam rentang.
+        $rows = [];
+        for ($date = $awal->copy()->startOfDay(); $date->lte($akhir); $date->addDay()) {
+            $tgl = $date->toDateString();
+            $rows[] = ['tanggal' => $tgl, 'jumlah' => (int) ($byDate[$tgl]['total'] ?? 0)];
         }
 
-        // Rincian per layanan (tag terakhir tiap room) untuk notes — hanya tersedia
-        // beberapa hari terakhir (keterbatasan paginasi API). Label dari DB attendance.
-        $byDate = $qontak->recentRoomsByDateLastTag($channel !== '' ? $channel : 'wa_cloud');
         $labels = $this->tagLabels();
-        if (! empty($byDate)) {
-            $this->info('Rincian tag tersedia untuk: '.implode(', ', array_keys($byDate)));
-        }
 
         $touched = 0;
         $collapsed = 0;
         DB::transaction(function () use ($rows, $category, $jenisLayanan, $systemUser, $petugasId, $sub, $bidangId, $byDate, $labels, &$touched, &$collapsed) {
             foreach ($rows as $row) {
-                // Notes rincian per layanan hanya untuk tanggal yang datanya terjangkau
-                // API (beberapa hari terakhir); selain itu null → jangan timpa notes lama.
+                // Rincian per layanan (tag terakhir tiap room) untuk notes. Kini tersedia
+                // untuk seluruh rentang; bila tanggal tak ada datanya → null (jaga notes lama).
                 $notes = isset($byDate[$row['tanggal']])
                     ? $this->buildNotes($byDate[$row['tanggal']], $labels)
                     : null;
+
+                // Semua item TAKON utk tanggal ini (lintas SEMUA laporan kategori-6),
+                // untuk di-reparent ke laporan Sekretariat + jaga 1 item/tanggal.
+                $reportIds = Report::where('category_id', $category->id)
+                    ->whereDate('report_date', $row['tanggal'])
+                    ->pluck('id');
+                $items = ReportItem::where('jenis_layanan_id', $jenisLayanan->id)
+                    ->whereIn('report_id', $reportIds)
+                    ->orderBy('id')
+                    ->get();
+
+                // Tanggal tanpa percakapan aktif & belum punya item → lewati, jangan
+                // membuat laporan/baris kosong.
+                if ($row['jumlah'] <= 0 && $items->isEmpty()) {
+                    continue;
+                }
 
                 // Laporan tujuan: kategori online-mpp, tanggal ini, UNIT SEKRETARIAT.
                 // TAKON harus bernaung di unit Sekretariat (bukan menempel ke laporan
@@ -136,16 +151,6 @@ class SyncTakonSobatVisitors extends Command
                         'status' => 'final',
                     ]);
 
-                // Semua item TAKON utk tanggal ini (lintas SEMUA laporan kategori-6),
-                // untuk di-reparent ke laporan Sekretariat + jaga 1 item/tanggal.
-                $reportIds = Report::where('category_id', $category->id)
-                    ->whereDate('report_date', $row['tanggal'])
-                    ->pluck('id');
-                $items = ReportItem::where('jenis_layanan_id', $jenisLayanan->id)
-                    ->whereIn('report_id', $reportIds)
-                    ->orderBy('id')
-                    ->get();
-
                 $patch = [
                     'report_id' => $target->id,
                     'category_id' => $category->id,
@@ -153,6 +158,8 @@ class SyncTakonSobatVisitors extends Command
                     'sort_order' => $jenisLayanan->sort_order,
                     'sub_bidang_id' => $sub->id,
                     'petugas_id' => $petugasId,
+                    // Isi jam (WIB) tiap create/update, bukan cuma tanggal.
+                    'time' => now()->timezone('Asia/Jakarta')->format('H:i:s'),
                 ];
                 if ($notes !== null) {
                     $patch['notes'] = $notes;
@@ -223,14 +230,19 @@ class SyncTakonSobatVisitors extends Command
      */
     private function buildNotes(array $day, array $labels): string
     {
+        // Room tanpa tag ("Tanpa Kategori") digabung ke SSW.
+        $breakdown = $day['breakdown'];
+        $untagged = (int) ($day['untagged'] ?? 0);
+        if ($untagged > 0) {
+            $breakdown['ssw'] = ($breakdown['ssw'] ?? 0) + $untagged;
+        }
+        arsort($breakdown);
+
         $lines = [];
-        foreach ($day['breakdown'] as $slug => $count) {
+        foreach ($breakdown as $slug => $count) {
             $lines[] = '- '.$this->labelFor($slug, $labels).': '.$count;
         }
-        if (($day['untagged'] ?? 0) > 0) {
-            $lines[] = '- Tanpa kategori: '.$day['untagged'];
-        }
-        $total = $day['total'] ?? array_sum($day['breakdown']);
+        $total = $day['total'] ?? array_sum($breakdown);
 
         return "Rekap percakapan Takon Sobat (WhatsApp):\n".implode("\n", $lines)."\nTotal {$total} percakapan.";
     }
