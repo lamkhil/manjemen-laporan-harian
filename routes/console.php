@@ -8,26 +8,26 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// Sinkronisasi pengunjung SIPINTAR dari SSO DPMPTSP tiap 3 jam (pivot per tanggal).
+// Sinkronisasi pengunjung SIPINTAR dari SSO DPMPTSP tiap jam (pivot per tanggal).
 Schedule::command('sync:sipintar')
-    ->everyThreeHours()
+    ->hourly()
     ->withoutOverlapping()
     ->runInBackground();
 
-// Sinkronisasi pengunjung Website dari SSO DPMPTSP tiap 3 jam (pivot per tanggal).
+// Sinkronisasi pengunjung Website dari SSO DPMPTSP tiap jam (pivot per tanggal).
 Schedule::command('sync:website')
-    ->everyThreeHours()
+    ->hourly()
     ->withoutOverlapping()
     ->runInBackground();
 
-// Sinkronisasi percakapan TAKON SOBAT dari Mekari Qontak tiap 3 jam (pivot per tanggal).
+// Sinkronisasi percakapan TAKON SOBAT dari Mekari Qontak tiap jam (pivot per tanggal).
 Schedule::command('sync:takon')
-    ->everyThreeHours()
+    ->hourly()
     ->withoutOverlapping()
     ->runInBackground();
 
-// Sinkronisasi statistik pengunjung website dari Google Analytics 4 tiap 3 jam.
+// Sinkronisasi statistik pengunjung website dari Google Analytics 4 tiap jam.
 Schedule::command('sync:ga')
-    ->everyThreeHours()
+    ->hourly()
     ->withoutOverlapping()
     ->runInBackground();
