@@ -25,7 +25,7 @@ const emptyForm = () => ({
   enabled: true,
 })
 
-export default function WhatsappScheduler({ groups = [], defaultGroups = [] }) {
+export default function WhatsappScheduler({ groups = [], contacts = [], defaultGroups = [] }) {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(false)
   const [form, setForm] = useState(emptyForm())
@@ -48,12 +48,14 @@ export default function WhatsappScheduler({ groups = [], defaultGroups = [] }) {
 
   useEffect(() => { load() }, [load])
 
-  // Opsi grup: gabungan grup terbaca + grup tujuan tersimpan (agar tetap muncul).
+  // Opsi grup (grup terbaca + tujuan tersimpan) & kontak, untuk semua sumber nama.
   const groupOptions = (() => {
     const map = new Map()
     ;[...groups, ...defaultGroups].forEach((g) => { if (g?.id) map.set(g.id, g.name) })
     return Array.from(map, ([id, name]) => ({ id, name }))
   })()
+  const contactOptions = contacts.filter((c) => c?.id)
+  const nameOf = (id) => groupOptions.find((g) => g.id === id)?.name || contactOptions.find((c) => c.id === id)?.name
 
   const set = (patch) => setForm((f) => ({ ...f, ...patch }))
   const toggleDay = (v) => set({ days: form.days.includes(v) ? form.days.filter((x) => x !== v) : [...form.days, v] })
@@ -81,7 +83,7 @@ export default function WhatsappScheduler({ groups = [], defaultGroups = [] }) {
     if (form.text) fd.append('text', form.text)
     if (form.target_group_id) {
       fd.append('target_group_id', form.target_group_id)
-      const gn = groupOptions.find((g) => g.id === form.target_group_id)?.name
+      const gn = nameOf(form.target_group_id)
       if (gn) fd.append('target_group_name', gn)
     }
     fd.append('enabled', form.enabled ? '1' : '0')
@@ -151,11 +153,20 @@ export default function WhatsappScheduler({ groups = [], defaultGroups = [] }) {
           </div>
 
           <div>
-            <label className="text-xs text-slate-500">Grup Tujuan</label>
+            <label className="text-xs text-slate-500">Tujuan (grup / kontak)</label>
             <select className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm mt-1"
               value={form.target_group_id} onChange={(e) => set({ target_group_id: e.target.value })}>
-              <option value="">Default (grup laporan pertama)</option>
-              {groupOptions.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+              <option value="">Default (tujuan laporan pertama)</option>
+              {groupOptions.length > 0 && (
+                <optgroup label="Grup">
+                  {groupOptions.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                </optgroup>
+              )}
+              {contactOptions.length > 0 && (
+                <optgroup label="Kontak">
+                  {contactOptions.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </optgroup>
+              )}
             </select>
           </div>
 

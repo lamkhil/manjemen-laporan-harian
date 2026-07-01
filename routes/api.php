@@ -57,6 +57,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('status', [WhatsappController::class, 'status']);
         Route::get('qr', [WhatsappController::class, 'qr']);
         Route::get('groups', [WhatsappController::class, 'groups']);
+        Route::get('contacts', [WhatsappController::class, 'contacts']);
         Route::post('group', [WhatsappController::class, 'setGroup']);
         Route::post('session/start', [WhatsappController::class, 'start']);
         Route::post('session/stop', [WhatsappController::class, 'stop']);

@@ -234,6 +234,42 @@ class WhatsappService
         return $out;
     }
 
+    /**
+     * Daftar kontak tersimpan (@c.us) dinormalkan ke {id, name}. Hanya kontak
+     * yang punya nama (my contact) agar tak banjir nomor asing.
+     *
+     * @return array<int,array{id:string,name:string}>
+     */
+    public function contacts(int $limit = 1000): array
+    {
+        $this->ensure();
+        $res = $this->http(60)->get("/api/{$this->session}/contacts", ['limit' => $limit]);
+        if (! $res->ok()) {
+            return [];
+        }
+        $raw = $res->json();
+        $list = $raw['contacts'] ?? $raw['data'] ?? (is_array($raw) ? $raw : []);
+
+        $out = [];
+        foreach ((array) $list as $c) {
+            $id = $this->normalizeId($c['id'] ?? null);
+            if (! $id || ! str_ends_with($id, '@c.us') || ! empty($c['isMe'])) {
+                continue;
+            }
+            $name = $c['name'] ?? $c['pushname'] ?? $c['shortName'] ?? null;
+            // Utamakan kontak tersimpan (my contact / bernama).
+            $saved = $c['isMyContact'] ?? ($name !== null && $name !== '');
+            if (! $saved) {
+                continue;
+            }
+            $out[$id] = ['id' => $id, 'name' => (string) ($name ?: preg_replace('/@c\.us$/', '', $id))];
+        }
+        $out = array_values($out);
+        usort($out, fn ($a, $b) => strcasecmp($a['name'], $b['name']));
+
+        return $out;
+    }
+
     /** Id grup bisa string "x@g.us" atau objek {_serialized|user,server}. */
     private function normalizeId(mixed $id): ?string
     {

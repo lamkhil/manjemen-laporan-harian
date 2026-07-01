@@ -38,13 +38,17 @@ class DispatchScheduledWhatsapp extends Command
         }
 
         foreach ($due as $m) {
+            // KLAIM slot DULU (simpan last_sent_at) sebelum kirim. Kalau pengiriman
+            // error/timeout SETELAH pesan sempat terkirim, pesan TIDAK diulang tiap
+            // menit (anti-spam). Konsekuensi: kegagalan kirim tidak di-retry otomatis.
+            $m->last_sent_at = now();
+            if ($m->schedule_type === 'once') {
+                $m->enabled = false; // sekali kirim → nonaktif
+            }
+            $m->save();
+
             try {
                 $wa->deliverScheduled($m);
-                $m->last_sent_at = now();
-                if ($m->schedule_type === 'once') {
-                    $m->enabled = false; // sekali kirim → nonaktif
-                }
-                $m->save();
                 $this->info("Terkirim pesan terjadwal #{$m->id}");
             } catch (\Throwable $e) {
                 $this->error("Gagal pesan #{$m->id}: ".$e->getMessage());

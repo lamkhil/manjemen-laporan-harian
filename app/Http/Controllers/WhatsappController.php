@@ -119,6 +119,18 @@ class WhatsappController extends Controller
         }
     }
 
+    /** Daftar kontak tersimpan (butuh sesi WORKING). */
+    public function contacts(Request $request)
+    {
+        $this->guard($request);
+
+        try {
+            return response()->json($this->wa->contacts());
+        } catch (\Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
     /** Simpan daftar grup tujuan laporan (bisa banyak grup). */
     public function setGroup(Request $request)
     {

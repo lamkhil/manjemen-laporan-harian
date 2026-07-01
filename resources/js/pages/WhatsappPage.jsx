@@ -23,6 +23,7 @@ export default function WhatsappPage() {
   const [st, setSt] = useState(null) // {configured,status,me,group_id,group_name,message}
   const [qrUrl, setQrUrl] = useState('')
   const [groups, setGroups] = useState([])
+  const [contacts, setContacts] = useState([])
   const [loadingGroups, setLoadingGroups] = useState(false)
   const [selectedIds, setSelectedIds] = useState([])
   const [busy, setBusy] = useState('')
@@ -59,14 +60,14 @@ export default function WhatsappPage() {
     }
   }, [])
 
+  const asArray = (d) => (Array.isArray(d) ? d : (Array.isArray(d?.data) ? d.data : []))
   const loadGroups = useCallback(async () => {
     setLoadingGroups(true)
     try {
-      const { data } = await api.get('/whatsapp/groups')
-      // Robust: terima array langsung atau {data:[...]}.
-      setGroups(Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : []))
-    } catch (e) {
-      notify(e?.response?.data?.message || 'Gagal memuat daftar grup.', 'error')
+      const [g, c] = await Promise.allSettled([api.get('/whatsapp/groups'), api.get('/whatsapp/contacts')])
+      if (g.status === 'fulfilled') setGroups(asArray(g.value.data))
+      else notify(g.reason?.response?.data?.message || 'Gagal memuat daftar grup.', 'error')
+      if (c.status === 'fulfilled') setContacts(asArray(c.value.data))
     } finally {
       setLoadingGroups(false)
     }
@@ -125,10 +126,16 @@ export default function WhatsappPage() {
   }
   const toggleGroup = (id) => setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
   const saveGroups = () => {
-    const chosen = groups.filter((g) => selectedIds.includes(g.id)).map((g) => ({ id: g.id, name: g.name }))
-    // Sertakan grup tersimpan yang mungkin belum ada di daftar terbaca.
-    ;(st?.report_groups || []).forEach((g) => { if (selectedIds.includes(g.id) && !chosen.find((c) => c.id === g.id)) chosen.push({ id: g.id, name: g.name }) })
-    act('group', () => api.post('/whatsapp/group', { groups: chosen }), `Grup tujuan disimpan (${chosen.length}).`)
+    // Sumber nama: grup + kontak + tujuan tersimpan (yang mungkin belum terbaca lagi).
+    const pool = [...groups, ...contacts, ...(st?.report_groups || [])]
+    const seen = new Set()
+    const chosen = []
+    selectedIds.forEach((id) => {
+      if (seen.has(id)) return
+      const found = pool.find((x) => x.id === id)
+      if (found) { chosen.push({ id: found.id, name: found.name }); seen.add(id) }
+    })
+    act('group', () => api.post('/whatsapp/group', { groups: chosen }), `Tujuan laporan disimpan (${chosen.length}).`)
   }
   const testSend = () => act('test', () => api.post('/whatsapp/send-test'), 'Pesan uji terkirim ke grup.')
   const sendReport = (type, week) => {
@@ -195,8 +202,8 @@ export default function WhatsappPage() {
         <>
           <div className="card p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <div className="font-semibold text-sm">Grup Tujuan Laporan <span className="text-xs font-normal text-slate-400">(bisa pilih banyak)</span></div>
-              <button className={btnGhost} disabled={loadingGroups} onClick={loadGroups}>{loadingGroups ? 'Memuat…' : 'Muat Ulang Grup'}</button>
+              <div className="font-semibold text-sm">Tujuan Laporan <span className="text-xs font-normal text-slate-400">(grup &amp; kontak, bisa pilih banyak)</span></div>
+              <button className={btnGhost} disabled={loadingGroups} onClick={loadGroups}>{loadingGroups ? 'Memuat…' : 'Muat Ulang'}</button>
             </div>
             {(st?.report_groups?.length > 0) && (
               <div className="flex flex-wrap gap-1.5">
@@ -205,18 +212,27 @@ export default function WhatsappPage() {
                 ))}
               </div>
             )}
-            <div className="border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-56 overflow-auto">
-              {groups.length === 0 && !loadingGroups && (
-                <div className="p-3 text-xs text-slate-400">Belum ada grup terbaca. Pastikan nomor sudah tergabung di grup & ada aktivitas, lalu Muat Ulang.</div>
+            <div className="border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-64 overflow-auto">
+              {groups.length === 0 && contacts.length === 0 && !loadingGroups && (
+                <div className="p-3 text-xs text-slate-400">Belum ada grup/kontak terbaca. Pastikan ada aktivitas chat, lalu Muat Ulang.</div>
               )}
+              {groups.length > 0 && <div className="px-3 py-1 text-[11px] font-semibold text-slate-400 bg-slate-50 sticky top-0">GRUP</div>}
               {groups.map((g) => (
                 <label key={g.id} className="flex items-center gap-2 px-3 py-2 text-sm cursor-pointer hover:bg-slate-50">
                   <input type="checkbox" checked={selectedIds.includes(g.id)} onChange={() => toggleGroup(g.id)} />
                   <span className="text-slate-700">{g.name}</span>
                 </label>
               ))}
+              {contacts.length > 0 && <div className="px-3 py-1 text-[11px] font-semibold text-slate-400 bg-slate-50 sticky top-0">KONTAK</div>}
+              {contacts.map((c) => (
+                <label key={c.id} className="flex items-center gap-2 px-3 py-2 text-sm cursor-pointer hover:bg-slate-50">
+                  <input type="checkbox" checked={selectedIds.includes(c.id)} onChange={() => toggleGroup(c.id)} />
+                  <span className="text-slate-700">{c.name}</span>
+                  <span className="text-[10px] text-slate-400">{c.id.replace(/@c\.us$/, '')}</span>
+                </label>
+              ))}
             </div>
-            <button className={btnPrimary} disabled={busy === 'group'} onClick={saveGroups}>Simpan Grup Tujuan ({selectedIds.length})</button>
+            <button className={btnPrimary} disabled={busy === 'group'} onClick={saveGroups}>Simpan Tujuan ({selectedIds.length})</button>
           </div>
 
           <div className="card p-4 space-y-3">
@@ -231,7 +247,7 @@ export default function WhatsappPage() {
             <div className="text-xs text-slate-400">Pengiriman otomatis harian terjadwal 16:30 WIB ke semua grup tujuan di atas.</div>
           </div>
 
-          <WhatsappScheduler groups={groups} defaultGroups={st?.report_groups || []} working={working} />
+          <WhatsappScheduler groups={groups} contacts={contacts} defaultGroups={st?.report_groups || []} working={working} />
         </>
       )}
     </div>
