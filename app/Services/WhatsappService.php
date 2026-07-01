@@ -83,13 +83,24 @@ class WhatsappService
         }
     }
 
-    /** Mulai/aktifkan sesi. Buat bila belum ada, start bila sudah ada. */
+    /** Config wajib agar daftar grup/chat tersinkron (NOWEB store + full sync). */
+    private function sessionConfig(): array
+    {
+        return ['noweb' => ['store' => ['enabled' => true, 'fullSync' => true]]];
+    }
+
+    /** Mulai/aktifkan sesi. Buat bila belum ada (dengan config store), start bila sudah ada. */
     public function start(): array
     {
         $this->ensure();
-        $res = $this->http(30)->post('/api/sessions', ['name' => $this->session, 'start' => true]);
+        $res = $this->http(30)->post('/api/sessions', [
+            'name' => $this->session,
+            'start' => true,
+            'config' => $this->sessionConfig(),
+        ]);
         if ($res->status() === 422 || $res->status() === 409) {
-            // Sesi sudah ada → start ulang.
+            // Sesi sudah ada → pastikan config store lalu start.
+            $this->ensureStoreConfig();
             $this->http(30)->post("/api/sessions/{$this->session}/start");
 
             return $this->status();
@@ -99,6 +110,21 @@ class WhatsappService
         }
 
         return $res->json();
+    }
+
+    /** Set config store bila sesi yang ada belum mengaktifkannya. */
+    public function ensureStoreConfig(): void
+    {
+        $this->ensure();
+        try {
+            $cfg = $this->status()['config'] ?? [];
+            if (($cfg['noweb']['store']['enabled'] ?? false) === true) {
+                return;
+            }
+        } catch (\Throwable) {
+            // lanjut set config
+        }
+        $this->http(30)->put("/api/sessions/{$this->session}", ['config' => $this->sessionConfig()]);
     }
 
     public function stop(): void
@@ -160,22 +186,43 @@ class WhatsappService
     public function groups(): array
     {
         $this->ensure();
-        $res = $this->http(60)->get("/api/{$this->session}/groups", ['limit' => 500]);
-        if (! $res->ok()) {
-            throw new RuntimeException('WAHA groups gagal: '.$res->body());
-        }
-        $raw = $res->json();
-        $list = $raw['groups'] ?? $raw['data'] ?? $raw ?? [];
 
         $out = [];
-        foreach ($list as $g) {
-            $id = $this->normalizeId($g['id'] ?? null);
-            if (! $id) {
-                continue;
+
+        // Sumber 1: endpoint groups (butuh store tersinkron).
+        $res = $this->http(60)->get("/api/{$this->session}/groups", ['limit' => 500]);
+        if ($res->ok()) {
+            $raw = $res->json();
+            $list = $raw['groups'] ?? $raw['data'] ?? (is_array($raw) ? $raw : []);
+            foreach ((array) $list as $g) {
+                $id = $this->normalizeId($g['id'] ?? null);
+                if (! $id) {
+                    continue;
+                }
+                $name = $g['name'] ?? $g['subject'] ?? ($g['groupMetadata']['subject'] ?? null) ?? $id;
+                $out[$id] = ['id' => $id, 'name' => (string) $name];
             }
-            $name = $g['name'] ?? $g['subject'] ?? ($g['groupMetadata']['subject'] ?? null) ?? $id;
-            $out[] = ['id' => $id, 'name' => (string) $name];
         }
+
+        // Sumber 2 (fallback): chat overview — tangkap grup (@g.us) yang sudah
+        // ada aktivitasnya walau store belum full-sync history.
+        try {
+            $ov = $this->http(45)->get("/api/{$this->session}/chats/overview", ['limit' => 200]);
+            if ($ov->ok()) {
+                foreach ((array) $ov->json() as $c) {
+                    $id = $this->normalizeId($c['id'] ?? null);
+                    if (! $id || ! str_ends_with($id, '@g.us') || isset($out[$id])) {
+                        continue;
+                    }
+                    $name = $c['name'] ?? $c['subject'] ?? $id;
+                    $out[$id] = ['id' => $id, 'name' => (string) $name];
+                }
+            }
+        } catch (\Throwable) {
+            // abaikan; sumber 1 sudah cukup bila store sinkron
+        }
+
+        $out = array_values($out);
         usort($out, fn ($a, $b) => strcasecmp($a['name'], $b['name']));
 
         return $out;

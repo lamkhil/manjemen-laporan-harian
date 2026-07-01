@@ -113,9 +113,10 @@ class WhatsappController extends Controller
         $this->guard($request);
 
         try {
-            return response()->json(['data' => $this->wa->groups()]);
+            // Kembalikan array langsung; amplop response akan membungkus jadi data.
+            return response()->json($this->wa->groups());
         } catch (\Throwable $e) {
-            return response()->json(['message' => $e->getMessage(), 'data' => []], 422);
+            return response()->json(['message' => $e->getMessage()], 422);
         }
     }
 

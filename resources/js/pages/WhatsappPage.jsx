@@ -62,7 +62,8 @@ export default function WhatsappPage() {
     setLoadingGroups(true)
     try {
       const { data } = await api.get('/whatsapp/groups')
-      setGroups(data || [])
+      // Robust: terima array langsung atau {data:[...]}.
+      setGroups(Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : []))
     } catch (e) {
       notify(e?.response?.data?.message || 'Gagal memuat daftar grup.', 'error')
     } finally {
