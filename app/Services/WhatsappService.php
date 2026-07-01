@@ -132,12 +132,24 @@ class WhatsappService
     public function qrPng(): ?string
     {
         $this->ensure();
-        $res = $this->http(30)->get("/api/{$this->session}/auth/qr", ['format' => 'image']);
+        // JANGAN acceptJson: dengan Accept: application/json WAHA balas base64
+        // JSON, bukan PNG. Minta biner eksplisit.
+        $res = Http::baseUrl($this->url)
+            ->withHeaders(['X-Api-Key' => (string) $this->apiKey, 'Accept' => 'image/png'])
+            ->timeout(30)
+            ->get("/api/{$this->session}/auth/qr", ['format' => 'image']);
         if (! $res->ok()) {
             return null;
         }
+        $body = $res->body();
+        // Jaga-jaga bila tetap JSON {mimetype, data(base64)}.
+        if (str_starts_with($body, '{')) {
+            $j = json_decode($body, true);
 
-        return $res->body();
+            return isset($j['data']) ? (base64_decode($j['data']) ?: null) : null;
+        }
+
+        return $body !== '' ? $body : null;
     }
 
     /**
