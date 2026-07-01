@@ -2,11 +2,11 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Bidang;
 use App\Models\Category;
 use App\Models\JenisLayanan;
 use App\Models\Report;
 use App\Models\ReportItem;
+use App\Models\SubBidang;
 use App\Models\User;
 use App\Services\DpmptspSsoClient;
 use Illuminate\Console\Command;
@@ -65,7 +65,19 @@ class SyncWebsiteVisitors extends Command
 
             return self::FAILURE;
         }
-        $bidangId = Bidang::where('slug', 'ptsp')->value('id');
+
+        // Bernaung di unit Sekretariat / Umum & Kepegawaian, pembuat admin, petugas
+        // MUHAMMAD LAMKHIL BASHOR (NIP 200107202025041006).
+        $sub = SubBidang::where('name', 'Umum & Kepegawaian')->first();
+        if (! $sub) {
+            $this->error('Sub bidang "Umum & Kepegawaian" tidak ditemukan.');
+
+            return self::FAILURE;
+        }
+        $bidangId = $sub->bidang_id;
+        $petugasId = (User::where('nip', '200107202025041006')->first()
+            ?? User::where('default_sub_bidang_id', $sub->id)->orderBy('id')->first()
+            ?? $systemUser)->id;
 
         foreach (self::CHANNELS as $tipe => $jenisLayananName) {
             $jenisLayanan = JenisLayanan::where('category_id', $category->id)
@@ -94,7 +106,7 @@ class SyncWebsiteVisitors extends Command
                 continue;
             }
 
-            [$touched, $collapsed] = $this->upsertRows($rows, $category, $jenisLayanan, $systemUser, $bidangId);
+            [$touched, $collapsed] = $this->upsertRows($rows, $category, $jenisLayanan, $systemUser, $bidangId, $sub->id, $petugasId);
 
             if ($collapsed > 0) {
                 $this->warn("{$collapsed} item {$jenisLayananName} ganda dirapikan.");
@@ -111,11 +123,11 @@ class SyncWebsiteVisitors extends Command
      * @param  array<int,array{tanggal:string,jumlah:int}>  $rows
      * @return array{0:int,1:int} [touched, collapsed]
      */
-    private function upsertRows(array $rows, Category $category, JenisLayanan $jenisLayanan, User $systemUser, ?int $bidangId): array
+    private function upsertRows(array $rows, Category $category, JenisLayanan $jenisLayanan, User $systemUser, ?int $bidangId, int $subBidangId, int $petugasId): array
     {
         $touched = 0;
         $collapsed = 0;
-        DB::transaction(function () use ($rows, $category, $jenisLayanan, $systemUser, $bidangId, &$touched, &$collapsed) {
+        DB::transaction(function () use ($rows, $category, $jenisLayanan, $systemUser, $bidangId, $subBidangId, $petugasId, &$touched, &$collapsed) {
             foreach ($rows as $row) {
                 // Satu tanggal bisa punya beberapa laporan (tiap user buat sendiri).
                 // Rekap menjumlahkan item per kategori lintas laporan, jadi jenis
@@ -131,26 +143,14 @@ class SyncWebsiteVisitors extends Command
                         ->orderBy('id')
                         ->get();
 
-                if ($items->isNotEmpty()) {
-                    $keep = $items->first();
-                    $keep->update([
-                        'category_id' => $category->id,
-                        'jumlah' => $row['jumlah'],
-                        'sort_order' => $jenisLayanan->sort_order,
-                    ]);
-                    $extra = $items->slice(1);
-                    if ($extra->isNotEmpty()) {
-                        ReportItem::whereIn('id', $extra->pluck('id'))->delete();
-                        $collapsed += $extra->count();
-                    }
-                    $touched++;
-
-                    continue;
-                }
-
-                $report = $reportIds->isNotEmpty()
-                    ? Report::find($reportIds->first())
-                    : Report::create([
+                // Laporan tujuan: kategori online-mpp, tanggal ini, UNIT SEKRETARIAT,
+                // milik admin (di-reparent ke sini agar muncul di rekap unit yang benar).
+                $target = Report::where('category_id', $category->id)
+                    ->whereDate('report_date', $row['tanggal'])
+                    ->where('bidang_id', $bidangId)
+                    ->where('user_id', $systemUser->id)
+                    ->first()
+                    ?? Report::create([
                         'user_id' => $systemUser->id,
                         'bidang_id' => $bidangId,
                         'category_id' => $category->id,
@@ -159,13 +159,26 @@ class SyncWebsiteVisitors extends Command
                         'status' => 'final',
                     ]);
 
-                ReportItem::create([
-                    'report_id' => $report->id,
-                    'jenis_layanan_id' => $jenisLayanan->id,
+                $patch = [
+                    'report_id' => $target->id,
                     'category_id' => $category->id,
-                    'jumlah' => $row['jumlah'],
+                    'jumlah' => (int) $row['jumlah'],
                     'sort_order' => $jenisLayanan->sort_order,
-                ]);
+                    'sub_bidang_id' => $subBidangId,
+                    'petugas_id' => $petugasId,
+                    'time' => now()->timezone('Asia/Jakarta')->format('H:i:s'),
+                ];
+
+                if ($items->isNotEmpty()) {
+                    $items->first()->update($patch);
+                    $extra = $items->slice(1);
+                    if ($extra->isNotEmpty()) {
+                        ReportItem::whereIn('id', $extra->pluck('id'))->delete();
+                        $collapsed += $extra->count();
+                    }
+                } else {
+                    ReportItem::create(array_merge($patch, ['jenis_layanan_id' => $jenisLayanan->id]));
+                }
                 $touched++;
             }
         });

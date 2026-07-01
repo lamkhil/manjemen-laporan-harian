@@ -2,11 +2,11 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Bidang;
 use App\Models\Category;
 use App\Models\JenisLayanan;
 use App\Models\Report;
 use App\Models\ReportItem;
+use App\Models\SubBidang;
 use App\Models\User;
 use App\Services\DpmptspSsoClient;
 use Illuminate\Console\Command;
@@ -68,7 +68,19 @@ class SyncSipintarVisitors extends Command
 
             return self::FAILURE;
         }
-        $bidangId = Bidang::where('slug', 'ptsp')->value('id');
+
+        // Bernaung di unit Sekretariat / Umum & Kepegawaian, pembuat admin, petugas
+        // MUHAMMAD LAMKHIL BASHOR (NIP 200107202025041006).
+        $sub = SubBidang::where('name', 'Umum & Kepegawaian')->first();
+        if (! $sub) {
+            $this->error('Sub bidang "Umum & Kepegawaian" tidak ditemukan.');
+
+            return self::FAILURE;
+        }
+        $bidangId = $sub->bidang_id;
+        $petugasId = (User::where('nip', '200107202025041006')->first()
+            ?? User::where('default_sub_bidang_id', $sub->id)->orderBy('id')->first()
+            ?? $systemUser)->id;
 
         $this->info("Menarik data SIPINTAR {$awal->toDateString()} s.d. {$akhir->toDateString()} ...");
 
@@ -88,7 +100,7 @@ class SyncSipintarVisitors extends Command
 
         $touched = 0;
         $collapsed = 0;
-        DB::transaction(function () use ($rows, $category, $jenisLayanan, $systemUser, $bidangId, &$touched, &$collapsed) {
+        DB::transaction(function () use ($rows, $category, $jenisLayanan, $systemUser, $bidangId, $sub, $petugasId, &$touched, &$collapsed) {
             foreach ($rows as $row) {
                 // Satu tanggal bisa punya beberapa laporan (tiap user buat sendiri).
                 // Rekap menjumlahkan item per kategori lintas laporan, jadi SIPINTAR
@@ -104,26 +116,14 @@ class SyncSipintarVisitors extends Command
                         ->orderBy('id')
                         ->get();
 
-                if ($items->isNotEmpty()) {
-                    $keep = $items->first();
-                    $keep->update([
-                        'category_id' => $category->id,
-                        'jumlah' => $row['jumlah'],
-                        'sort_order' => $jenisLayanan->sort_order,
-                    ]);
-                    $extra = $items->slice(1);
-                    if ($extra->isNotEmpty()) {
-                        ReportItem::whereIn('id', $extra->pluck('id'))->delete();
-                        $collapsed += $extra->count();
-                    }
-                    $touched++;
-
-                    continue;
-                }
-
-                $report = $reportIds->isNotEmpty()
-                    ? Report::find($reportIds->first())
-                    : Report::create([
+                // Laporan tujuan: kategori online-mpp, tanggal ini, UNIT SEKRETARIAT,
+                // milik admin (di-reparent ke sini agar muncul di rekap unit yang benar).
+                $target = Report::where('category_id', $category->id)
+                    ->whereDate('report_date', $row['tanggal'])
+                    ->where('bidang_id', $bidangId)
+                    ->where('user_id', $systemUser->id)
+                    ->first()
+                    ?? Report::create([
                         'user_id' => $systemUser->id,
                         'bidang_id' => $bidangId,
                         'category_id' => $category->id,
@@ -132,13 +132,32 @@ class SyncSipintarVisitors extends Command
                         'status' => 'final',
                     ]);
 
-                ReportItem::create([
-                    'report_id' => $report->id,
-                    'jenis_layanan_id' => $jenisLayanan->id,
+                // "Pakai data terbanyak": jangan turunkan nilai yang sudah ada
+                // (mis. dari GA4). Ambil terbesar antara tersimpan vs SSO.
+                $jumlah = $items->isNotEmpty()
+                    ? max((int) $items->first()->jumlah, (int) $row['jumlah'])
+                    : (int) $row['jumlah'];
+
+                $patch = [
+                    'report_id' => $target->id,
                     'category_id' => $category->id,
-                    'jumlah' => $row['jumlah'],
+                    'jumlah' => $jumlah,
                     'sort_order' => $jenisLayanan->sort_order,
-                ]);
+                    'sub_bidang_id' => $sub->id,
+                    'petugas_id' => $petugasId,
+                    'time' => now()->timezone('Asia/Jakarta')->format('H:i:s'),
+                ];
+
+                if ($items->isNotEmpty()) {
+                    $items->first()->update($patch);
+                    $extra = $items->slice(1);
+                    if ($extra->isNotEmpty()) {
+                        ReportItem::whereIn('id', $extra->pluck('id'))->delete();
+                        $collapsed += $extra->count();
+                    }
+                } else {
+                    ReportItem::create(array_merge($patch, ['jenis_layanan_id' => $jenisLayanan->id]));
+                }
                 $touched++;
             }
         });
