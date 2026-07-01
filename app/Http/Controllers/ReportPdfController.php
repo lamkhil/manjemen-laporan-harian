@@ -238,12 +238,22 @@ class ReportPdfController extends Controller
     {
         abort_unless($request->user()?->role === 'admin', 403, 'Hanya admin.');
 
-        $date = $request->input('date') ?: Carbon::now('Asia/Jakarta')->toDateString();
-        $args = ['--date' => $date];
-        if ($request->boolean('include_weekly')) {
-            $args['--weekly'] = true;
+        if ($request->input('type') === 'weekly') {
+            // Rekap Semua mingguan: minggu ini (Senin–hari ini) atau minggu lalu (Senin–Minggu).
+            $ref = Carbon::now('Asia/Jakarta');
+            if ($request->input('week') === 'last') {
+                $from = $ref->copy()->subWeek()->startOfWeek(Carbon::MONDAY);
+                $to = $ref->copy()->subWeek()->endOfWeek(Carbon::SUNDAY);
+            } else {
+                $from = $ref->copy()->startOfWeek(Carbon::MONDAY);
+                $to = $ref->copy();
+            }
+            $args = ['--weekly-only' => true, '--from' => $from->toDateString(), '--to' => $to->toDateString()];
         } else {
-            $args['--daily-only'] = true;
+            $args = [
+                '--date' => $request->input('date') ?: Carbon::now('Asia/Jakarta')->toDateString(),
+                '--daily-only' => true,
+            ];
         }
 
         $code = Artisan::call('report:telegram', $args);
@@ -746,6 +756,8 @@ class ReportPdfController extends Controller
             ->with([
                 'report:id,report_date',
                 'loket:id,name',
+                'photos',
+                'category:id,is_service',
             ])
             ->get();
 
@@ -907,6 +919,7 @@ class ReportPdfController extends Controller
             'range_label' => $rangeLabel,
             'days' => $days->all(),
             'locations' => $locations,
+            'collage' => $request->boolean('collage', true) ? $this->collagePaths($items, 16, false) : [],
         ];
     }
 
@@ -1167,6 +1180,8 @@ class ReportPdfController extends Controller
             ->with([
                 'report:id,report_date',
                 'loket:id,name',
+                'photos',
+                'category:id,is_service',
             ])
             ->get();
 
@@ -1333,6 +1348,7 @@ class ReportPdfController extends Controller
             'rows' => $rows->values()->all(),
             'col_totals' => array_values($colTotals),
             'grand_total' => (int) $grand,
+            'collage' => $request->boolean('collage', true) ? $this->collagePaths($items, 16, false) : [],
         ];
     }
 
@@ -1833,17 +1849,19 @@ class ReportPdfController extends Controller
     // ───────────────────────── Unduhan untuk staf (non-admin) ─────────────────────────
 
     /** Path absolut foto pelayanan (kategori service) acak, maks $max, untuk kolase. */
-    protected function collagePaths(\Illuminate\Support\Collection $items, int $max = 16): array
+    protected function collagePaths(\Illuminate\Support\Collection $items, int $max = 16, bool $serviceOnly = true): array
     {
+        // Pilih (acak) maksimal $max foto DULU, baru unduh ke lokal — hindari
+        // mengunduh ratusan foto dari S3 hanya untuk mengambil 16.
         return $items
-            ->filter(fn ($i) => $i->category?->is_service)
+            ->filter(fn ($i) => ! $serviceOnly || $i->category?->is_service)
             ->flatMap(fn ($i) => $i->photos ?? collect())
             ->filter(fn ($p) => $p->is_image && $p->path)
-            ->map(fn ($p) => $p->localPath())
-            ->filter(fn ($abs) => $abs && is_file($abs))
-            ->unique()
+            ->unique('id')
             ->shuffle()
             ->take($max)
+            ->map(fn ($p) => $p->localPath())
+            ->filter(fn ($abs) => $abs && is_file($abs))
             ->values()
             ->all();
     }

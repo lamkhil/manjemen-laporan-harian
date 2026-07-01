@@ -72,6 +72,8 @@
   </table>
 @endif
 
+@include('pdf._collage', ['collage' => $collage ?? []])
+
 <script type="text/php">
 if (isset($pdf)) {
   $font = $fontMetrics->getFont("DejaVu Sans", "bold");
