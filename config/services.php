@@ -63,6 +63,13 @@ return [
         'takon_channel' => env('QONTAK_TAKON_CHANNEL', ''),
     ],
 
+    // Telegram Bot — pengiriman laporan PDF otomatis ke grup.
+    'telegram' => [
+        'token' => env('TELEGRAM_BOT_TOKEN'),
+        // Grup/chat tujuan laporan harian & mingguan (mis. -1003xxxxxxxxx).
+        'report_chat_id' => env('TELEGRAM_REPORT_CHAT_ID'),
+    ],
+
     // Google Analytics 4 (GA4) Data API — statistik pengunjung website (Firebase
     // Analytics mengalir ke GA4). Auth via service account (email SA didaftarkan
     // sebagai Viewer di tiap property). Kosongkan/hapus file untuk menonaktifkan.

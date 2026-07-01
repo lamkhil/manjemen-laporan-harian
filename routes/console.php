@@ -31,3 +31,11 @@ Schedule::command('sync:ga')
     ->hourly()
     ->withoutOverlapping()
     ->runInBackground();
+
+// Laporan PDF otomatis ke grup Telegram tiap hari 16:30 WIB (harian; tiap Jumat
+// otomatis menyertakan Rekap Semua mingguan).
+Schedule::command('report:telegram')
+    ->timezone('Asia/Jakarta')
+    ->dailyAt('16:30')
+    ->withoutOverlapping()
+    ->runInBackground();
