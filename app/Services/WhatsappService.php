@@ -1,0 +1,265 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Setting;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+
+/**
+ * Klien WhatsApp via WAHA (self-hosted, engine NOWEB/Baileys) — kirim dokumen
+ * (PDF laporan) & pesan ke grup, plus manajemen sesi (scan QR, status, daftar
+ * grup) yang dikendalikan dari dalam aplikasi.
+ *
+ * Koneksi (url/api_key/session) dari config services.whatsapp. Grup tujuan
+ * laporan disimpan runtime di tabel settings (key: whatsapp_group_id/name).
+ */
+class WhatsappService
+{
+    protected string $url;
+
+    protected ?string $apiKey;
+
+    protected string $session;
+
+    public const GROUP_ID_KEY = 'whatsapp_group_id';
+
+    public const GROUP_NAME_KEY = 'whatsapp_group_name';
+
+    public function __construct()
+    {
+        $this->url = rtrim((string) config('services.whatsapp.url'), '/');
+        $this->apiKey = config('services.whatsapp.api_key');
+        $this->session = (string) config('services.whatsapp.session', 'default');
+    }
+
+    public function isConfigured(): bool
+    {
+        return $this->url !== '' && ! empty($this->apiKey);
+    }
+
+    public function session(): string
+    {
+        return $this->session;
+    }
+
+    private function http(int $timeout = 120): PendingRequest
+    {
+        return Http::baseUrl($this->url)
+            ->withHeaders(['X-Api-Key' => (string) $this->apiKey])
+            ->timeout($timeout)
+            ->acceptJson();
+    }
+
+    private function ensure(): void
+    {
+        if (! $this->isConfigured()) {
+            throw new RuntimeException('WhatsApp (WAHA) belum dikonfigurasi (services.whatsapp).');
+        }
+    }
+
+    /** Status sesi: STARTING | SCAN_QR_CODE | WORKING | FAILED | STOPPED. */
+    public function status(): array
+    {
+        $this->ensure();
+        $res = $this->http(30)->get("/api/sessions/{$this->session}");
+        if ($res->status() === 404) {
+            return ['name' => $this->session, 'status' => 'STOPPED', 'me' => null];
+        }
+        if (! $res->ok()) {
+            throw new RuntimeException('WAHA status gagal: '.$res->body());
+        }
+
+        return $res->json();
+    }
+
+    public function isWorking(): bool
+    {
+        try {
+            return ($this->status()['status'] ?? null) === 'WORKING';
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /** Mulai/aktifkan sesi. Buat bila belum ada, start bila sudah ada. */
+    public function start(): array
+    {
+        $this->ensure();
+        $res = $this->http(30)->post('/api/sessions', ['name' => $this->session, 'start' => true]);
+        if ($res->status() === 422 || $res->status() === 409) {
+            // Sesi sudah ada → start ulang.
+            $this->http(30)->post("/api/sessions/{$this->session}/start");
+
+            return $this->status();
+        }
+        if (! $res->ok()) {
+            throw new RuntimeException('WAHA start gagal: '.$res->body());
+        }
+
+        return $res->json();
+    }
+
+    public function stop(): void
+    {
+        $this->ensure();
+        $this->http(30)->post("/api/sessions/{$this->session}/stop");
+    }
+
+    /** Stop lalu start — untuk memulihkan sesi FAILED agar QR baru muncul. */
+    public function restart(): array
+    {
+        $this->ensure();
+        try {
+            $this->stop();
+        } catch (\Throwable) {
+            // abaikan bila belum jalan
+        }
+        usleep(700000);
+
+        return $this->start();
+    }
+
+    /** Putuskan tautan perangkat (perlu scan ulang untuk konek lagi). */
+    public function logout(): void
+    {
+        $this->ensure();
+        $this->http(30)->post("/api/sessions/{$this->session}/logout");
+    }
+
+    /** QR code (PNG biner) untuk di-scan. Null bila status bukan SCAN_QR_CODE. */
+    public function qrPng(): ?string
+    {
+        $this->ensure();
+        $res = $this->http(30)->get("/api/{$this->session}/auth/qr", ['format' => 'image']);
+        if (! $res->ok()) {
+            return null;
+        }
+
+        return $res->body();
+    }
+
+    /**
+     * Daftar grup WhatsApp (butuh status WORKING). Dinormalkan ke {id, name}.
+     *
+     * @return array<int,array{id:string,name:string}>
+     */
+    public function groups(): array
+    {
+        $this->ensure();
+        $res = $this->http(60)->get("/api/{$this->session}/groups", ['limit' => 500]);
+        if (! $res->ok()) {
+            throw new RuntimeException('WAHA groups gagal: '.$res->body());
+        }
+        $raw = $res->json();
+        $list = $raw['groups'] ?? $raw['data'] ?? $raw ?? [];
+
+        $out = [];
+        foreach ($list as $g) {
+            $id = $this->normalizeId($g['id'] ?? null);
+            if (! $id) {
+                continue;
+            }
+            $name = $g['name'] ?? $g['subject'] ?? ($g['groupMetadata']['subject'] ?? null) ?? $id;
+            $out[] = ['id' => $id, 'name' => (string) $name];
+        }
+        usort($out, fn ($a, $b) => strcasecmp($a['name'], $b['name']));
+
+        return $out;
+    }
+
+    /** Id grup bisa string "x@g.us" atau objek {_serialized|user,server}. */
+    private function normalizeId(mixed $id): ?string
+    {
+        if (is_string($id)) {
+            return $id;
+        }
+        if (is_array($id)) {
+            if (! empty($id['_serialized'])) {
+                return (string) $id['_serialized'];
+            }
+            if (! empty($id['user']) && ! empty($id['server'])) {
+                return $id['user'].'@'.$id['server'];
+            }
+        }
+
+        return null;
+    }
+
+    /** Grup tujuan laporan yang tersimpan (id) atau null. */
+    public function targetGroupId(): ?string
+    {
+        return Setting::get(self::GROUP_ID_KEY);
+    }
+
+    public function targetGroupName(): ?string
+    {
+        return Setting::get(self::GROUP_NAME_KEY);
+    }
+
+    public function setTargetGroup(string $id, ?string $name = null): void
+    {
+        Setting::put(self::GROUP_ID_KEY, $id);
+        Setting::put(self::GROUP_NAME_KEY, $name ?: $id);
+    }
+
+    /** Siap kirim laporan bila terkonfigurasi & grup tujuan sudah dipilih. */
+    public function isReadyForReports(): bool
+    {
+        return $this->isConfigured() && ! empty($this->targetGroupId());
+    }
+
+    /**
+     * Kirim file (PDF) ke chat/grup via WAHA /api/sendFile (base64).
+     *
+     * @return array<string,mixed>
+     */
+    public function sendDocument(string $chatId, string $filePath, ?string $caption = null, ?string $filename = null): array
+    {
+        $this->ensure();
+        if (! is_file($filePath)) {
+            throw new RuntimeException("File tidak ditemukan: {$filePath}");
+        }
+
+        $payload = [
+            'session' => $this->session,
+            'chatId' => $chatId,
+            'file' => [
+                'mimetype' => 'application/pdf',
+                'filename' => $filename ?: basename($filePath),
+                'data' => base64_encode((string) file_get_contents($filePath)),
+            ],
+        ];
+        if ($caption !== null && $caption !== '') {
+            $payload['caption'] = mb_substr($caption, 0, 1024);
+        }
+
+        $res = $this->http(180)->post('/api/sendFile', $payload);
+        if (! $res->ok()) {
+            throw new RuntimeException('WhatsApp sendFile gagal: '.$res->body());
+        }
+
+        return (array) $res->json();
+    }
+
+    /**
+     * Kirim pesan teks ke chat/grup.
+     *
+     * @return array<string,mixed>
+     */
+    public function sendMessage(string $chatId, string $text): array
+    {
+        $this->ensure();
+        $res = $this->http(45)->post('/api/sendText', [
+            'session' => $this->session,
+            'chatId' => $chatId,
+            'text' => $text,
+        ]);
+        if (! $res->ok()) {
+            throw new RuntimeException('WhatsApp sendText gagal: '.$res->body());
+        }
+
+        return (array) $res->json();
+    }
+}

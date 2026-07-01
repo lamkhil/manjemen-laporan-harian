@@ -256,6 +256,9 @@ class ReportPdfController extends Controller
             ];
         }
 
+        // Tombol ini khusus Telegram; WhatsApp punya alur sendiri.
+        $args['--channel'] = 'telegram';
+
         $code = Artisan::call('report:telegram', $args);
         $output = trim(Artisan::output());
 

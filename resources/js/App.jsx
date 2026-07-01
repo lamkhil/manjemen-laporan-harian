@@ -26,6 +26,7 @@ const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 const DocsPage = lazy(() => import('./pages/DocsPage'))
 const ReleaseNotesPage = lazy(() => import('./pages/ReleaseNotesPage'))
 const ReportPrintPage = lazy(() => import('./pages/ReportPrintPage'))
+const WhatsappPage = lazy(() => import('./pages/WhatsappPage'))
 
 function PageLoader() {
   return (
@@ -71,6 +72,7 @@ export default function App() {
         <Route path="/jenis-layanans" element={<AdminRoute><JenisLayananPage /></AdminRoute>} />
         <Route path="/bidangs" element={<AdminRoute><BidangPage /></AdminRoute>} />
         <Route path="/users" element={<ManageRoute><UsersPage /></ManageRoute>} />
+        <Route path="/whatsapp" element={<AdminRoute><WhatsappPage /></AdminRoute>} />
         <Route path="/bidangs/:id" element={<ManageRoute><BidangDetailPage /></ManageRoute>} />
         <Route path="/sub-bidangs/:id" element={<ManageRoute><SubBidangDetailPage /></ManageRoute>} />
         <Route path="/aktivitas" element={<AktivitasPage />} />

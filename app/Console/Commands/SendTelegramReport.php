@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Http\Controllers\ReportPdfController;
 use App\Models\User;
 use App\Services\TelegramService;
+use App\Services\WhatsappService;
 use Illuminate\Console\Command;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -29,9 +30,10 @@ class SendTelegramReport extends Command
         {--from= : Awal periode mingguan YYYY-MM-DD (default: Senin minggu ini)}
         {--to= : Akhir periode mingguan YYYY-MM-DD (default: tanggal laporan)}
         {--daily-only : Hanya kirim file harian (tanpa mingguan)}
-        {--chat= : Override chat_id tujuan}';
+        {--channel=all : Saluran tujuan: telegram|whatsapp|all}
+        {--chat= : Override chat_id Telegram tujuan}';
 
-    protected $description = 'Kirim laporan PDF harian/mingguan ke grup Telegram';
+    protected $description = 'Kirim laporan PDF harian/mingguan ke grup Telegram &/atau WhatsApp';
 
     /** Rekap harian: method Download di ReportPdfController + label. */
     private const DAILY = [
@@ -42,19 +44,21 @@ class SendTelegramReport extends Command
         ['method' => 'rekapPenanamanModalDownload', 'label' => 'Rekap Penanaman Modal', 'slug' => 'penanaman-modal'],
     ];
 
-    public function handle(TelegramService $tg, ReportPdfController $pdf): int
+    public function handle(TelegramService $tg, ReportPdfController $pdf, WhatsappService $wa): int
     {
-        if (! $tg->isConfigured()) {
-            $this->error('Token Telegram belum diisi (TELEGRAM_BOT_TOKEN).');
+        $channel = strtolower((string) ($this->option('channel') ?: 'all'));
 
-            return self::FAILURE;
-        }
+        // Rakit saluran aktif: diminta (channel) + terkonfigurasi + siap.
         $chatId = (string) ($this->option('chat') ?: config('services.telegram.report_chat_id', ''));
-        if ($chatId === '') {
-            $this->error('Chat tujuan belum diisi (TELEGRAM_REPORT_CHAT_ID).');
+        $useTg = in_array($channel, ['all', 'telegram'], true) && $tg->isConfigured() && $chatId !== '';
+        $useWa = in_array($channel, ['all', 'whatsapp'], true) && $wa->isReadyForReports() && $wa->isWorking();
+
+        if (! $useTg && ! $useWa) {
+            $this->error("Tidak ada saluran siap kirim (channel={$channel}). Cek Telegram / status & grup WhatsApp.");
 
             return self::FAILURE;
         }
+        $this->info('Saluran aktif: '.implode(', ', array_filter([$useTg ? 'Telegram' : null, $useWa ? 'WhatsApp' : null])));
 
         $admin = User::where('role', 'admin')->orderBy('id')->first() ?? User::orderBy('id')->first();
         if (! $admin) {
@@ -63,6 +67,34 @@ class SendTelegramReport extends Command
             return self::FAILURE;
         }
 
+        $waGroup = $wa->targetGroupId();
+
+        // Kirim satu file ke semua saluran aktif → [terkirim, gagal].
+        $dispatch = function (string $file, string $label, string $sub) use ($tg, $wa, $useTg, $useWa, $chatId, $waGroup): array {
+            $sent = 0;
+            $failed = 0;
+            if ($useTg) {
+                try {
+                    $tg->sendDocument($chatId, $file, "<b>{$label}</b>\n{$sub}", basename($file));
+                    $sent++;
+                } catch (Throwable $e) {
+                    $this->error("Telegram gagal {$label}: ".$e->getMessage());
+                    $failed++;
+                }
+            }
+            if ($useWa) {
+                try {
+                    $wa->sendDocument($waGroup, $file, "*{$label}*\n{$sub}", basename($file));
+                    $sent++;
+                } catch (Throwable $e) {
+                    $this->error("WhatsApp gagal {$label}: ".$e->getMessage());
+                    $failed++;
+                }
+            }
+
+            return [$sent, $failed];
+        };
+
         $date = $this->option('date') ? Carbon::parse($this->option('date')) : Carbon::now('Asia/Jakarta');
         $date = $date->startOfDay();
         $tgl = $date->toDateString();
@@ -70,20 +102,24 @@ class SendTelegramReport extends Command
 
         $sent = 0;
         $failed = 0;
-
         $weeklyOnly = (bool) $this->option('weekly-only');
 
         if (! $weeklyOnly) {
             foreach (self::DAILY as $r) {
                 try {
                     $file = $this->buildPdf($pdf, $admin, $r['method'], ['from' => $tgl, 'to' => $tgl], "{$r['slug']}-{$tgl}.pdf");
-                    $tg->sendDocument($chatId, $file, "<b>{$r['label']}</b>\nTanggal: {$tglLabel}", basename($file));
-                    @unlink($file);
-                    $this->info("Terkirim: {$r['label']}");
-                    $sent++;
                 } catch (Throwable $e) {
-                    $this->error("Gagal {$r['label']}: ".$e->getMessage());
+                    $this->error("Gagal buat PDF {$r['label']}: ".$e->getMessage());
                     $failed++;
+
+                    continue;
+                }
+                [$s, $f] = $dispatch($file, $r['label'], "Tanggal: {$tglLabel}");
+                @unlink($file);
+                $sent += $s;
+                $failed += $f;
+                if ($s > 0) {
+                    $this->info("Terkirim: {$r['label']}");
                 }
             }
         }
@@ -97,10 +133,13 @@ class SendTelegramReport extends Command
             try {
                 $file = $this->buildPdf($pdf, $admin, 'rekapSemuaDownload',
                     ['from' => $from->toDateString(), 'to' => $tglW], "rekap-semua-{$from->toDateString()}-sd-{$tglW}.pdf");
-                $tg->sendDocument($chatId, $file, "<b>Rekap Semua (Mingguan)</b>\nPeriode: {$periode}", basename($file));
+                [$s, $f] = $dispatch($file, 'Rekap Semua (Mingguan)', "Periode: {$periode}");
                 @unlink($file);
-                $this->info('Terkirim: Rekap Semua (Mingguan)');
-                $sent++;
+                $sent += $s;
+                $failed += $f;
+                if ($s > 0) {
+                    $this->info('Terkirim: Rekap Semua (Mingguan)');
+                }
             } catch (Throwable $e) {
                 $this->error('Gagal Rekap Semua: '.$e->getMessage());
                 $failed++;

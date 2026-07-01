@@ -13,6 +13,7 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReportPdfController;
 use App\Http\Controllers\StatsController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\WhatsappController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => response()->json(['status' => 'ok', 'app' => config('app.name')]));
@@ -49,6 +50,19 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('reports-rekap/semua/pdf', [ReportPdfController::class, 'rekapSemuaDownload']);
     Route::get('reports-rekap/semua/preview', [ReportPdfController::class, 'rekapSemuaPreview']);
     Route::post('reports-rekap/telegram', [ReportPdfController::class, 'sendTelegram']);
+
+    // Manajemen & pengiriman WhatsApp (WAHA) — admin only (guard di controller).
+    Route::prefix('whatsapp')->group(function () {
+        Route::get('status', [WhatsappController::class, 'status']);
+        Route::get('qr', [WhatsappController::class, 'qr']);
+        Route::get('groups', [WhatsappController::class, 'groups']);
+        Route::post('group', [WhatsappController::class, 'setGroup']);
+        Route::post('session/start', [WhatsappController::class, 'start']);
+        Route::post('session/stop', [WhatsappController::class, 'stop']);
+        Route::post('session/logout', [WhatsappController::class, 'logout']);
+        Route::post('send-test', [WhatsappController::class, 'sendTest']);
+        Route::post('send-report', [WhatsappController::class, 'sendReport']);
+    });
     Route::get('reports-rekap/verifikasi-teknis/pdf', [ReportPdfController::class, 'rekapVerifikasiDownload']);
     Route::get('reports-rekap/verifikasi-teknis/preview', [ReportPdfController::class, 'rekapVerifikasiPreview']);
     Route::get('reports-rekap/verifikasi-teknis/data', [ReportPdfController::class, 'rekapVerifikasiData']);

@@ -70,6 +70,15 @@ return [
         'report_chat_id' => env('TELEGRAM_REPORT_CHAT_ID'),
     ],
 
+    // WhatsApp via WAHA (self-hosted, engine NOWEB/Baileys). Dijalankan lokal
+    // via Docker (127.0.0.1). Manajemen sesi (scan QR, pilih grup) dilakukan
+    // dari dalam aplikasi. Grup tujuan disimpan di tabel settings (runtime).
+    'whatsapp' => [
+        'url' => env('WAHA_URL', 'http://127.0.0.1:3025'),
+        'api_key' => env('WAHA_API_KEY'),
+        'session' => env('WAHA_SESSION', 'default'),
+    ],
+
     // Google Analytics 4 (GA4) Data API — statistik pengunjung website (Firebase
     // Analytics mengalir ke GA4). Auth via service account (email SA didaftarkan
     // sebagai Viewer di tiap property). Kosongkan/hapus file untuk menonaktifkan.

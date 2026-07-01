@@ -19,6 +19,7 @@ const I = {
   book: 'M4 19.5A2.5 2.5 0 016.5 17H20M4 19.5A2.5 2.5 0 006.5 22H20V2H6.5A2.5 2.5 0 004 4.5v15z',
   chart: 'M4 19V5M4 19h16M8 17v-6M12 17V8M16 17v-9',
   shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z M9 12l2 2 4-4',
+  chat: 'M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z',
 }
 
 function NavIcon({ d }) {
@@ -66,7 +67,10 @@ export default function Layout() {
     {
       title: 'Sistem',
       show: admin || canManage,
-      items: [(admin || canManage) && { to: '/users', label: 'Pegawai', icon: I.users }].filter(Boolean),
+      items: [
+        (admin || canManage) && { to: '/users', label: 'Pegawai', icon: I.users },
+        admin && { to: '/whatsapp', label: 'WhatsApp', icon: I.chat },
+      ].filter(Boolean),
     },
     {
       title: null,
