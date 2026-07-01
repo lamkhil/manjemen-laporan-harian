@@ -128,6 +128,10 @@ class WhatsappMessageController extends Controller
             $m->days = array_values(array_unique(array_map('intval', $data['days'] ?? [])));
             $m->time = $data['time'] ?? null;
             $m->run_at = null;
+            // Mulai dari kejadian BERIKUTNYA: klaim "sudah lewat" untuk slot yang
+            // sudah berlalu saat disimpan → tidak langsung terkirim di menit ini.
+            // (Slot masa depan hari ini tetap terkirim karena last_sent_at < slot.)
+            $m->last_sent_at = now();
         }
 
         // Gambar (opsional).
