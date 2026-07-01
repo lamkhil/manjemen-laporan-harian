@@ -25,3 +25,9 @@ Schedule::command('sync:takon')
     ->everyThreeHours()
     ->withoutOverlapping()
     ->runInBackground();
+
+// Sinkronisasi statistik pengunjung website dari Google Analytics 4 tiap 3 jam.
+Schedule::command('sync:ga')
+    ->everyThreeHours()
+    ->withoutOverlapping()
+    ->runInBackground();

@@ -63,4 +63,25 @@ return [
         'takon_channel' => env('QONTAK_TAKON_CHANNEL', ''),
     ],
 
+    // Google Analytics 4 (GA4) Data API — statistik pengunjung website (Firebase
+    // Analytics mengalir ke GA4). Auth via service account (email SA didaftarkan
+    // sebagai Viewer di tiap property). Kosongkan/hapus file untuk menonaktifkan.
+    'ga' => [
+        // Path file JSON kunci service account. Default di storage/app/google.
+        'credentials' => env('GA_CREDENTIALS', storage_path('app/google/ga-service-account.json')),
+
+        // Metrik yang dihitung sebagai "pengunjung".
+        'metric' => env('GA_METRIC', 'totalUsers'),
+
+        // Pemetaan property GA4 -> jenis layanan pada kategori Pengunjung Online MPP.
+        // host  : opsional; jika diisi, hanya hitung trafik hostName ini (buang noise dev).
+        // mode  : 'set' = timpa (sumber tunggal); 'max' = ambil terbesar vs nilai
+        //         tersimpan (dipakai bila jenis layanan juga diisi sumber lain, mis. SSO).
+        'properties' => [
+            ['property_id' => '523288695', 'jenis_layanan' => 'KALKULATOR INVESTASI', 'host' => null, 'mode' => 'set'],
+            ['property_id' => '523252702', 'jenis_layanan' => 'PETA POTENSI', 'host' => null, 'mode' => 'set'],
+            ['property_id' => '523259340', 'jenis_layanan' => 'SIPINTAR', 'host' => 'dpm-ptsp.surabaya.go.id', 'mode' => 'max'],
+        ],
+    ],
+
 ];
