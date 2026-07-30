@@ -33,6 +33,13 @@ class WhatsappService
 
     public const GROUP_NAME_KEY = 'whatsapp_group_name';
 
+    // Jadwal laporan otomatis: jam "HH:MM" WIB + hari (0=Min..6=Sab).
+    public const REPORT_TIME_KEY = 'whatsapp_report_time';
+
+    public const REPORT_DAYS_KEY = 'whatsapp_report_days';
+
+    public const REPORT_TIME_DEFAULT = '16:30';
+
     public function __construct()
     {
         $this->url = rtrim((string) config('services.whatsapp.url'), '/');
@@ -343,6 +350,53 @@ class WhatsappService
         // Sinkron legacy (grup pertama) demi kompatibilitas.
         Setting::put(self::GROUP_ID_KEY, $clean[0]['id'] ?? null);
         Setting::put(self::GROUP_NAME_KEY, $clean[0]['name'] ?? null);
+    }
+
+    /** Jam kirim laporan otomatis "HH:MM" (WIB). Default 16:30. */
+    public function reportTime(): string
+    {
+        $t = (string) Setting::get(self::REPORT_TIME_KEY, self::REPORT_TIME_DEFAULT);
+
+        return preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $t) ? $t : self::REPORT_TIME_DEFAULT;
+    }
+
+    /**
+     * Hari kirim laporan otomatis: array int 0=Min..6=Sab. Default tiap hari
+     * (perilaku lama harian). Selalu terurut & unik.
+     *
+     * @return array<int,int>
+     */
+    public function reportDays(): array
+    {
+        $days = Setting::get(self::REPORT_DAYS_KEY);
+        if (! is_array($days) || $days === []) {
+            return [0, 1, 2, 3, 4, 5, 6];
+        }
+        $clean = array_values(array_unique(array_filter(
+            array_map('intval', $days),
+            fn ($d) => $d >= 0 && $d <= 6
+        )));
+        sort($clean);
+
+        return $clean !== [] ? $clean : [0, 1, 2, 3, 4, 5, 6];
+    }
+
+    /**
+     * Simpan jadwal laporan otomatis (jam + hari). Nilai divalidasi/dinormalkan
+     * oleh reportTime()/reportDays() saat dibaca kembali.
+     *
+     * @param  array<int,int|string>  $days
+     */
+    public function setReportSchedule(string $time, array $days): void
+    {
+        $time = preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time) ? $time : self::REPORT_TIME_DEFAULT;
+        $clean = array_values(array_unique(array_filter(
+            array_map('intval', $days),
+            fn ($d) => $d >= 0 && $d <= 6
+        )));
+        sort($clean);
+        Setting::put(self::REPORT_TIME_KEY, $time);
+        Setting::put(self::REPORT_DAYS_KEY, $clean);
     }
 
     /** Siap kirim laporan bila terkonfigurasi & minimal 1 grup dipilih. */

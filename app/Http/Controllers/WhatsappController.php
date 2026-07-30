@@ -46,6 +46,8 @@ class WhatsappController extends Controller
             'status' => $s['status'] ?? 'UNKNOWN',
             'me' => $s['me'] ?? null,
             'report_groups' => $this->wa->reportGroups(),
+            'report_time' => $this->wa->reportTime(),
+            'report_days' => $this->wa->reportDays(),
         ]);
     }
 
@@ -145,6 +147,24 @@ class WhatsappController extends Controller
         return response()->json([
             'ok' => true,
             'report_groups' => $this->wa->reportGroups(),
+        ]);
+    }
+
+    /** Simpan jadwal laporan otomatis: jam (HH:MM WIB) + hari (0=Min..6=Sab). */
+    public function setReportSchedule(Request $request)
+    {
+        $this->guard($request);
+        $data = $request->validate([
+            'time' => ['required', 'date_format:H:i'],
+            'days' => ['present', 'array'],
+            'days.*' => ['integer', 'between:0,6'],
+        ]);
+        $this->wa->setReportSchedule($data['time'], $data['days']);
+
+        return response()->json([
+            'ok' => true,
+            'report_time' => $this->wa->reportTime(),
+            'report_days' => $this->wa->reportDays(),
         ]);
     }
 

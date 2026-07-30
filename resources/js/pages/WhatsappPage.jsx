@@ -14,6 +14,18 @@ const STATUS_META = {
   UNKNOWN: { label: 'Tidak diketahui', tone: 'bg-slate-200 text-slate-600' },
 }
 
+// Hari untuk jadwal laporan (v = dayOfWeek, 0=Min..6=Sab).
+const DOW = [
+  { v: 1, l: 'Sen' }, { v: 2, l: 'Sel' }, { v: 3, l: 'Rab' }, { v: 4, l: 'Kam' },
+  { v: 5, l: 'Jum' }, { v: 6, l: 'Sab' }, { v: 0, l: 'Min' },
+]
+const dowLabel = (days) => {
+  const arr = [...(days || [])].sort((a, b) => a - b)
+  if (arr.length === 7) return 'Setiap hari'
+  const names = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
+  return arr.length ? DOW.filter((d) => arr.includes(d.v)).map((d) => names[d.v]).join(', ') : '—'
+}
+
 const btn = 'px-3 py-2 rounded-lg text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed'
 const btnPrimary = `${btn} bg-brand-600 text-white hover:bg-brand-700`
 const btnGhost = `${btn} border border-slate-300 text-slate-700 hover:bg-slate-50`
@@ -26,6 +38,8 @@ export default function WhatsappPage() {
   const [contacts, setContacts] = useState([])
   const [loadingGroups, setLoadingGroups] = useState(false)
   const [selectedIds, setSelectedIds] = useState([])
+  const [schedTime, setSchedTime] = useState('16:30')
+  const [schedDays, setSchedDays] = useState([0, 1, 2, 3, 4, 5, 6])
   const [busy, setBusy] = useState('')
   const qrObjRef = useRef('')
   const pollRef = useRef(null)
@@ -102,6 +116,8 @@ export default function WhatsappPage() {
       clearInterval(pollRef.current)
       setQrUrl('')
       setSelectedIds((st?.report_groups || []).map((g) => g.id))
+      if (st?.report_time) setSchedTime(st.report_time)
+      if (Array.isArray(st?.report_days)) setSchedDays(st.report_days)
       loadGroups()
     }
   }, [working]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -136,6 +152,12 @@ export default function WhatsappPage() {
       if (found) { chosen.push({ id: found.id, name: found.name }); seen.add(id) }
     })
     act('group', () => api.post('/whatsapp/group', { groups: chosen }), `Tujuan laporan disimpan (${chosen.length}).`)
+  }
+  const toggleSchedDay = (v) => setSchedDays((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v]))
+  const saveSchedule = () => {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(schedTime)) return notify('Jam belum valid (HH:MM).', 'error')
+    if (!schedDays.length) return notify('Pilih minimal satu hari.', 'error')
+    act('schedule', () => api.post('/whatsapp/report-schedule', { time: schedTime, days: schedDays }), 'Jadwal laporan disimpan.')
   }
   const testSend = () => act('test', () => api.post('/whatsapp/send-test'), 'Pesan uji terkirim ke grup.')
   const sendReport = (type, week) => {
@@ -244,7 +266,32 @@ export default function WhatsappPage() {
               <button className={btnGhost} disabled={!st?.report_groups?.length || busy.startsWith('send-weekly')} onClick={() => sendReport('weekly', 'this')}>Mingguan — Minggu Ini</button>
               <button className={btnGhost} disabled={!st?.report_groups?.length || busy.startsWith('send-weekly')} onClick={() => sendReport('weekly', 'last')}>Mingguan — Minggu Lalu</button>
             </div>
-            <div className="text-xs text-slate-400">Pengiriman otomatis harian terjadwal 16:30 WIB ke semua grup tujuan di atas.</div>
+            <div className="text-xs text-slate-400">
+              Pengiriman otomatis: <b className="text-slate-500">{dowLabel(schedDays)}</b> pukul <b className="text-slate-500">{schedTime} WIB</b> ke semua grup tujuan di atas.
+            </div>
+          </div>
+
+          {/* Jadwal pengiriman otomatis (jam + hari) */}
+          <div className="card p-4 space-y-3">
+            <div className="font-semibold text-sm">Jadwal Otomatis</div>
+            <p className="text-xs text-slate-500">Atur jam dan hari pengiriman laporan harian otomatis ke grup tujuan.</p>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label className="text-xs text-slate-500">Jam (WIB)</label>
+                <input type="time" className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm mt-1"
+                  value={schedTime} onChange={(e) => setSchedTime(e.target.value)} />
+              </div>
+              <div>
+                <label className="text-xs text-slate-500">Hari</label>
+                <div className="flex flex-wrap gap-1.5 mt-1">
+                  {DOW.map((d) => (
+                    <button key={d.v} type="button" onClick={() => toggleSchedDay(d.v)}
+                      className={`px-2.5 py-1 rounded-lg text-xs border ${schedDays.includes(d.v) ? 'bg-brand-600 text-white border-brand-600' : 'border-slate-300 text-slate-600'}`}>{d.l}</button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <button className={btnPrimary} disabled={busy === 'schedule'} onClick={saveSchedule}>Simpan Jadwal</button>
           </div>
 
           <WhatsappScheduler groups={groups} contacts={contacts} defaultGroups={st?.report_groups || []} working={working} />

@@ -32,11 +32,21 @@ Schedule::command('sync:ga')
     ->withoutOverlapping()
     ->runInBackground();
 
-// Laporan PDF otomatis ke grup Telegram tiap hari 16:30 WIB (harian; tiap Jumat
-// otomatis menyertakan Rekap Semua mingguan).
+// Laporan PDF otomatis ke grup Telegram/WhatsApp. Jam & hari dapat diatur admin
+// lewat UI WhatsApp (setting whatsapp_report_time / whatsapp_report_days); default
+// tiap hari 16:30 WIB. Tiap Jumat otomatis menyertakan Rekap Semua mingguan.
+try {
+    $wa = app(\App\Services\WhatsappService::class);
+    $reportTime = $wa->reportTime();
+    $reportDays = $wa->reportDays();
+} catch (\Throwable $e) {
+    $reportTime = \App\Services\WhatsappService::REPORT_TIME_DEFAULT;
+    $reportDays = [0, 1, 2, 3, 4, 5, 6];
+}
 Schedule::command('report:telegram')
     ->timezone('Asia/Jakarta')
-    ->dailyAt('16:30')
+    ->days($reportDays)
+    ->dailyAt($reportTime)
     ->withoutOverlapping()
     ->runInBackground();
 
