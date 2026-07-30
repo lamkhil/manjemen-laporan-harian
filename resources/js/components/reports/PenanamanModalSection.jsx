@@ -51,7 +51,7 @@ export default function PenanamanModalSection({ from, to }) {
 
   return (
     <section className="space-y-3">
-      <SectionHeader title="Penanaman Modal" subtitle="Daftar aktivitas Pelayanan & Pengawasan sub bidang Penanaman Modal." from={from} to={to} refreshing={refreshing} extra={actions} />
+      <SectionHeader title="Penanaman Modal" subtitle="Daftar semua aktivitas sub bidang Penanaman Modal." from={from} to={to} refreshing={refreshing} extra={actions} />
       <div className="card overflow-hidden">
         {loading ? (
           <div className="p-4 space-y-3">
@@ -62,7 +62,7 @@ export default function PenanamanModalSection({ from, to }) {
             ))}
           </div>
         ) : items.length === 0 ? (
-          <div className="p-6 text-center text-sm text-slate-500">Tidak ada aktivitas Pelayanan/Pengawasan Penanaman Modal pada periode ini.</div>
+          <div className="p-6 text-center text-sm text-slate-500">Tidak ada aktivitas Penanaman Modal pada periode ini.</div>
         ) : (
           <>
             <div className="overflow-x-auto">

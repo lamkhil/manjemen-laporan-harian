@@ -1366,11 +1366,9 @@ class ReportPdfController extends Controller
         $subId = SubBidang::where('name', 'like', '%Penanaman Modal%')
             ->when($bidangId, fn($q) => $q->where('bidang_id', $bidangId))
             ->value('id');
-        $catIds = \App\Models\Category::whereIn('slug', ['pelayanan', 'pengawasan'])->pluck('id');
 
         $q = ReportItem::query()
             ->where('sub_bidang_id', $subId)
-            ->whereIn('category_id', $catIds)
             ->whereHas('report', fn($w) => $w->whereBetween('report_date', [$from->toDateString(), $to->toDateString()]))
             ->with([
                 'category:id,name,color,is_service',
@@ -1417,11 +1415,9 @@ class ReportPdfController extends Controller
         $subId = SubBidang::where('name', 'like', '%Penanaman Modal%')
             ->when($bidangId, fn($q) => $q->where('bidang_id', $bidangId))
             ->value('id');
-        $catIds = \App\Models\Category::whereIn('slug', ['pelayanan', 'pengawasan'])->pluck('id');
 
         $items = ReportItem::query()
             ->where('sub_bidang_id', $subId)
-            ->whereIn('category_id', $catIds)
             ->whereHas('report', fn($w) => $w->whereBetween('report_date', [$from->toDateString(), $to->toDateString()]))
             ->with([
                 'category:id,name',

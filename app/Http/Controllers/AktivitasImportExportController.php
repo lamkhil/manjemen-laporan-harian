@@ -172,18 +172,16 @@ class AktivitasImportExportController extends Controller
         return $this->xlsxResponse(Xlsx::build(['Aktivitas' => $rows]), "aktivitas-{$stamp}.xlsx");
     }
 
-    /** Ekspor khusus daftar Pelayanan & Pengawasan sub bidang Penanaman Modal. */
+    /** Ekspor khusus daftar semua aktivitas sub bidang Penanaman Modal. */
     public function penanamanModalExport(Request $request): Response
     {
         $bidangId = Bidang::where('name', 'like', '%Penanaman Modal%')->value('id');
         $subId = SubBidang::where('name', 'like', '%Penanaman Modal%')
             ->when($bidangId, fn ($q) => $q->where('bidang_id', $bidangId))
             ->value('id');
-        $catIds = Category::whereIn('slug', ['pelayanan', 'pengawasan'])->pluck('id')->all();
 
         $request->merge([
             'sub_bidang_id' => array_values(array_filter([$subId])),
-            'category_id' => $catIds,
             'all' => 1, // report lintas unit
         ]);
 
