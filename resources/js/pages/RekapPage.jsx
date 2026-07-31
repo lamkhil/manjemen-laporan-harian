@@ -7,6 +7,7 @@ import { notify } from '../lib/toast'
 import Skeleton, { StatCardSkeleton } from '../components/Skeleton'
 import ActionGroup from '../components/ActionGroup'
 import PeriodFilter from '../components/PeriodFilter'
+import { Table, TableHeader, TableBody, TableFooter, TableRow, TableHead, TableCell } from '@/ui/table'
 import KehadiranSection from '../components/reports/KehadiranSection'
 import PengunjungSppSection from '../components/reports/PengunjungSppSection'
 import DailyCountSection from '../components/reports/DailyCountSection'
@@ -44,28 +45,28 @@ function CountTable({ title, label, rows, renderName }) {
         <div className="p-4 text-center text-sm text-slate-400">Tidak ada data.</div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-slate-600 text-xs">
-              <tr>
-                <th className="p-2 text-left">{label}</th>
-                <th className="p-2 text-right w-28">Jumlah</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{label}</TableHead>
+                <TableHead className="w-28 text-right">Jumlah</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {rows.map((r, i) => (
-                <tr key={i} className="border-t border-slate-100">
-                  <td className="p-2 text-slate-700">{renderName ? renderName(r) : (r.name || '—')}</td>
-                  <td className="p-2 text-right font-medium tabular-nums">{nf(r.total)}</td>
-                </tr>
+                <TableRow key={i}>
+                  <TableCell className="p-2 text-slate-700">{renderName ? renderName(r) : (r.name || '—')}</TableCell>
+                  <TableCell className="p-2 text-right font-medium tabular-nums">{nf(r.total)}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-            <tfoot>
-              <tr className="border-t-2 border-slate-200 bg-slate-50 font-semibold">
-                <td className="p-2">Total</td>
-                <td className="p-2 text-right tabular-nums">{nf(total)}</td>
-              </tr>
-            </tfoot>
-          </table>
+            </TableBody>
+            <TableFooter>
+              <TableRow>
+                <TableCell className="p-2">Total</TableCell>
+                <TableCell className="p-2 text-right tabular-nums">{nf(total)}</TableCell>
+              </TableRow>
+            </TableFooter>
+          </Table>
         </div>
       )}
     </div>

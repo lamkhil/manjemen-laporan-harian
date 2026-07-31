@@ -9,6 +9,7 @@ import { notify } from '../lib/toast'
 import Skeleton, { StatCardSkeleton, ChartCardSkeleton } from '../components/Skeleton'
 import ActionGroup from '../components/ActionGroup'
 import PeriodFilter from '../components/PeriodFilter'
+import { Table, TableHeader, TableBody, TableFooter, TableRow, TableHead, TableCell } from '@/ui/table'
 
 // recharts berat → dimuat terpisah, hanya saat Beranda dibuka.
 const DashboardCharts = lazy(() => import('../components/DashboardCharts'))
@@ -47,34 +48,34 @@ function PerizinanTable({ rows }) {
         Rekap Proses Verifikasi Teknis (Perizinan)
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm min-w-[560px]">
-          <thead className="bg-slate-50 text-slate-600 text-xs">
-            <tr>
-              <th className="p-2 text-left">Jenis Layanan</th>
-              <th className="p-2 text-center w-28">Berkas Masuk</th>
-              <th className="p-2 text-center w-24">Proses</th>
-              <th className="p-2 text-center w-24">Selesai</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table className="min-w-[560px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Jenis Layanan</TableHead>
+              <TableHead className="w-28 text-center">Berkas Masuk</TableHead>
+              <TableHead className="w-24 text-center">Proses</TableHead>
+              <TableHead className="w-24 text-center">Selesai</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {rows.map((r, i) => (
-              <tr key={i} className="border-t border-slate-100">
-                <td className="p-2 font-medium text-slate-700">{r.name}</td>
-                <td className="p-2 text-center">{n(r.berkas_masuk)}</td>
-                <td className="p-2 text-center text-blue-700">{n(r.proses)}</td>
-                <td className="p-2 text-center text-emerald-700">{n(r.selesai)}</td>
-              </tr>
+              <TableRow key={i}>
+                <TableCell className="p-2 font-medium text-slate-700">{r.name}</TableCell>
+                <TableCell className="p-2 text-center">{n(r.berkas_masuk)}</TableCell>
+                <TableCell className="p-2 text-center text-blue-700">{n(r.proses)}</TableCell>
+                <TableCell className="p-2 text-center text-emerald-700">{n(r.selesai)}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-          <tfoot>
-            <tr className="border-t-2 border-slate-200 bg-slate-50 font-semibold">
-              <td className="p-2">Total Keseluruhan</td>
-              <td className="p-2 text-center">{tot.berkas_masuk}</td>
-              <td className="p-2 text-center text-blue-700">{tot.proses}</td>
-              <td className="p-2 text-center text-emerald-700">{tot.selesai}</td>
-            </tr>
-          </tfoot>
-        </table>
+          </TableBody>
+          <TableFooter>
+            <TableRow>
+              <TableCell className="p-2">Total Keseluruhan</TableCell>
+              <TableCell className="p-2 text-center">{tot.berkas_masuk}</TableCell>
+              <TableCell className="p-2 text-center text-blue-700">{tot.proses}</TableCell>
+              <TableCell className="p-2 text-center text-emerald-700">{tot.selesai}</TableCell>
+            </TableRow>
+          </TableFooter>
+        </Table>
       </div>
     </div>
   )
@@ -233,25 +234,25 @@ export default function DashboardPage() {
         )}
         {!activitiesLoading && activities.length > 0 && (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[760px]">
-              <thead className="bg-slate-50 text-slate-600 text-xs">
-                <tr>
-                  <th className="p-2 text-left w-20">Tanggal</th>
-                  <th className="p-2 text-left w-14">Waktu</th>
-                  <th className="p-2 text-left">Kategori / Pemohon</th>
-                  <th className="p-2 text-left">Detail</th>
-                  <th className="p-2 text-left w-40">Foto</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table className="min-w-[760px]">
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-20">Tanggal</TableHead>
+                  <TableHead className="w-14">Waktu</TableHead>
+                  <TableHead>Kategori / Pemohon</TableHead>
+                  <TableHead>Detail</TableHead>
+                  <TableHead className="w-40">Foto</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {activities.map((it) => {
                   const isServ = !!it.category?.is_service
                   const d = (it.report?.report_date || '').slice(0, 10)
                   return (
-                    <tr key={it.id} className="border-t border-slate-100 align-top">
-                      <td className="p-2 text-slate-600 whitespace-nowrap">{d}</td>
-                      <td className="p-2 text-slate-600 whitespace-nowrap">{(it.time || '').slice(0, 5) || '-'}</td>
-                      <td className="p-2">
+                    <TableRow key={it.id} className="align-top">
+                      <TableCell className="p-2 text-slate-600 whitespace-nowrap">{d}</TableCell>
+                      <TableCell className="p-2 text-slate-600 whitespace-nowrap">{(it.time || '').slice(0, 5) || '-'}</TableCell>
+                      <TableCell className="p-2">
                         <span className="pill" style={{ background: (it.category?.color || '#e2e8f0') + '22', color: it.category?.color || '#475569' }}>
                           {it.category?.name}
                         </span>
@@ -259,15 +260,15 @@ export default function DashboardPage() {
                           ? <div className="text-xs mt-1 font-medium">{it.applicant_name || '-'}{it.gender ? ` (${it.gender})` : ''}</div>
                           : it.location && <div className="text-xs text-slate-500 mt-1">📍 {it.location}</div>}
                         {it.company && <div className="text-xs text-slate-500">{it.company}</div>}
-                      </td>
-                      <td className="p-2 text-xs text-slate-600">
+                      </TableCell>
+                      <TableCell className="p-2 text-xs text-slate-600">
                         {isServ
                           ? (it.jenis_layanan?.name || it.purpose || '-')
                           : (it.notes ? <div className="whitespace-pre-line line-clamp-3">{it.notes}</div> : '-')}
                         {it.complaint && <div className="text-slate-500 mt-1"><b>Aduan:</b> {it.complaint}</div>}
                         <div className="text-slate-400 mt-1">{it.report?.user?.name}{it.loket?.name ? ' · ' + it.loket.name : ''}</div>
-                      </td>
-                      <td className="p-2">
+                      </TableCell>
+                      <TableCell className="p-2">
                         {(it.photos?.length > 0) ? (
                           <div className="flex flex-wrap gap-1">
                             {it.photos.slice(0, 4).map(p => (
@@ -278,12 +279,12 @@ export default function DashboardPage() {
                             {it.photos.length > 4 && <div className="text-xs text-slate-500 self-center">+{it.photos.length - 4}</div>}
                           </div>
                         ) : <span className="text-xs text-slate-400">—</span>}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   )
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
       </div>
