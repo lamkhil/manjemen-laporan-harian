@@ -4,6 +4,7 @@ import { login, getToken } from '../api/auth'
 import { api } from '../api/client'
 import { Button } from '@/ui/button'
 import { Input } from '@/ui/input'
+import { Check, Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react'
 
 function loadTurnstileScript() {
   return new Promise((resolve) => {
@@ -28,7 +29,7 @@ function FeatureItem({ children }) {
   return (
     <li className="flex items-start gap-3">
       <span className="mt-0.5 grid place-items-center w-5 h-5 rounded-full bg-amber-400/20 text-amber-300 shrink-0">
-        <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        <Check className="w-3 h-3" strokeWidth={3} />
       </span>
       <span className="text-sm text-red-50">{children}</span>
     </li>
@@ -206,11 +207,7 @@ export default function LoginPage() {
                   aria-label={showPwd ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
                   tabIndex={-1}
                 >
-                  {showPwd ? (
-                    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.5 9.5 0 0112 5c5 0 9 4 9 7a11 11 0 01-2.2 3.1M6.3 6.3A11 11 0 003 12c0 3 4 7 9 7a9.7 9.7 0 003.6-.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                  ) : (
-                    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z" strokeLinecap="round" strokeLinejoin="round" /><circle cx="12" cy="12" r="3" /></svg>
-                  )}
+                  {showPwd ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                 </button>
               </div>
             </div>
@@ -221,7 +218,7 @@ export default function LoginPage() {
 
             {error && (
               <div className="flex items-start gap-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
-                <svg className="w-4 h-4 mt-px shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16h.01" strokeLinecap="round" /></svg>
+                <AlertCircle className="w-4 h-4 mt-px shrink-0" />
                 <span>{error}</span>
               </div>
             )}
@@ -229,7 +226,7 @@ export default function LoginPage() {
             <Button type="submit" className="w-full" disabled={loading || (!!siteKey && !captchaToken)}>
               {loading ? (
                 <>
-                  <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" /></svg>
+                  <Loader2 className="w-4 h-4 animate-spin" />
                   Memproses…
                 </>
               ) : 'Masuk'}
