@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Select from './Select'
 import { Button } from '@/ui/button'
 import { Input } from '@/ui/input'
+import { Textarea } from '@/ui/textarea'
 import {
   createSurvey, updateSurvey, LAINNYA,
   FREKUENSI_OPTIONS, BENTUK_OPTIONS, PEMBERI_OPTIONS, TUJUAN_OPTIONS, NILAI_OPTIONS,
@@ -230,7 +231,7 @@ export default function GratifikasiForm({ initial = null, onSuccess, onCancel })
               </div>
               <div className="md:col-span-2">
                 <label className="label">Uraian peristiwa</label>
-                <textarea className="input min-h-[70px]" value={form.uraian} onChange={(e) => set({ uraian: e.target.value })} placeholder="Kronologi singkat penerimaan…" />
+                <Textarea className="min-h-[70px]" value={form.uraian} onChange={(e) => set({ uraian: e.target.value })} placeholder="Kronologi singkat penerimaan…" />
               </div>
             </div>
           </details>
@@ -238,7 +239,7 @@ export default function GratifikasiForm({ initial = null, onSuccess, onCancel })
           {/* Q10 */}
           <div>
             <label className="label">10. Saran peningkatan pelaporan gratifikasi <span className="text-slate-400">(opsional)</span></label>
-            <textarea className="input min-h-[70px]" value={form.saran} onChange={(e) => set({ saran: e.target.value })} placeholder="Tulis saran Anda…" />
+            <Textarea className="min-h-[70px]" value={form.saran} onChange={(e) => set({ saran: e.target.value })} placeholder="Tulis saran Anda…" />
           </div>
         </div>
       )}

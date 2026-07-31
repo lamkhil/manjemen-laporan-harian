@@ -10,6 +10,7 @@ import Modal from '../components/Modal'
 import CheckList from '../components/CheckList'
 import { Button } from '@/ui/button'
 import { Input } from '@/ui/input'
+import { Textarea } from '@/ui/textarea'
 import { Badge } from '@/ui/badge'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/ui/table'
 
@@ -116,7 +117,7 @@ export default function CategoriesPage() {
             )}
             <div className="md:col-span-2">
               <label className="label">Deskripsi</label>
-              <textarea className="input" rows={2} value={form.description || ''} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+              <Textarea rows={2} value={form.description || ''} onChange={(e) => setForm({ ...form, description: e.target.value })} />
             </div>
             <label className="inline-flex items-center gap-2 text-sm">
               <input type="checkbox" checked={!!form.is_violation} onChange={(e) => setForm({ ...form, is_violation: e.target.checked })} /> Bisa input jumlah pelanggaran

@@ -7,6 +7,7 @@ import Select from './Select'
 import Modal from './Modal'
 import { Button } from '@/ui/button'
 import { Input } from '@/ui/input'
+import { Textarea } from '@/ui/textarea'
 import { Badge } from '@/ui/badge'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/ui/table'
 
@@ -179,7 +180,7 @@ export default function RelationManager({
                       clearable={!fl.required}
                     />
                   ) : fl.type === 'textarea' ? (
-                    <textarea className="input" rows={2} value={form[fl.name] ?? ''} onChange={(e) => setField(fl.name, e.target.value)} />
+                    <Textarea rows={2} value={form[fl.name] ?? ''} onChange={(e) => setField(fl.name, e.target.value)} />
                   ) : (
                     <Input type={fl.type || 'text'} required={fl.required} value={form[fl.name] ?? ''} onChange={(e) => setField(fl.name, e.target.value)} />
                   )}
