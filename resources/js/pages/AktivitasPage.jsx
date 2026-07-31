@@ -15,6 +15,10 @@ import Modal from '../components/Modal'
 import ActionGroup from '../components/ActionGroup'
 import PeriodFilter from '../components/PeriodFilter'
 import CheckList from '../components/CheckList'
+import { Button } from '@/ui/button'
+import { Input } from '@/ui/input'
+import { Badge } from '@/ui/badge'
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/ui/table'
 
 function FilterChip({ children, onRemove }) {
   return (
@@ -292,8 +296,8 @@ export default function AktivitasPage() {
                 <div className="space-y-3 px-4 py-3">
                   <p className="text-sm text-slate-600">Sekarang bikin <b>kolase laporan untuk grup WhatsApp</b> tinggal dari sini — tidak perlu ribet. Pilih <b>Unduh Dokumentasi</b> di menu ini.</p>
                   <div className="flex items-center justify-end gap-2">
-                    <button onClick={dismissNotice} className="btn-ghost btn-sm">Nanti saja</button>
-                    <button onClick={() => { unduhDokumentasi(); dismissNotice() }} className="btn-primary btn-sm">Coba sekarang</button>
+                    <Button variant="outline" size="sm" onClick={dismissNotice}>Nanti saja</Button>
+                    <Button size="sm" onClick={() => { unduhDokumentasi(); dismissNotice() }}>Coba sekarang</Button>
                   </div>
                 </div>
               </div>
@@ -346,7 +350,7 @@ export default function AktivitasPage() {
             </div>
             <div>
               <label className="label">Cari (nama / NIB / perusahaan / aduan)</label>
-              <input className="input" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} placeholder="…" />
+              <Input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} placeholder="…" />
             </div>
           </>
         )}
@@ -364,7 +368,7 @@ export default function AktivitasPage() {
           ))}
           {!!categoryId && <FilterChip onRemove={() => { setCategoryId(''); setPage(1) }}>Kategori: {catName}</FilterChip>}
           {!!search && <FilterChip onRemove={() => { setSearch(''); setPage(1) }}>Cari: “{search}”</FilterChip>}
-          <button type="button" className="btn-ghost btn-sm text-red-600 ml-auto" onClick={clearFilters}>✕ Hapus semua filter</button>
+          <Button type="button" variant="outline" size="sm" className="ml-auto text-red-600" onClick={clearFilters}>✕ Hapus semua filter</Button>
         </div>
       )}
 
@@ -395,84 +399,84 @@ export default function AktivitasPage() {
             <div className="font-semibold text-sm">{d} <span className="text-slate-400 font-normal">— {groups[d].length} entri</span></div>
           </div>
           <div className="overflow-x-auto">
-          <table className="w-full text-sm min-w-[900px]">
-            <thead className="bg-slate-50 text-slate-600 text-xs">
-              <tr>
-                <th className="p-2 text-left w-16">Waktu</th>
-                <th className="p-2 text-left">Kategori / Jenis Layanan</th>
-                <th className="p-2 text-left">Pemohon / Lokasi</th>
-                <th className="p-2 text-left">Detail</th>
-                <th className="p-2 text-left w-40">Foto</th>
-                <th className="p-2 text-left">Petugas</th>
-                <th className="p-2 text-left">Pembuat</th>
-                <th className="p-2"></th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table className="min-w-[900px]">
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-16">Waktu</TableHead>
+                <TableHead>Kategori / Jenis Layanan</TableHead>
+                <TableHead>Pemohon / Lokasi</TableHead>
+                <TableHead>Detail</TableHead>
+                <TableHead className="w-40">Foto</TableHead>
+                <TableHead>Petugas</TableHead>
+                <TableHead>Pembuat</TableHead>
+                <TableHead></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {groups[d].map((it) => {
                 const isPeriz = !!it.category?.is_perizinan
                 const isServ = !!it.category?.is_service && !isPeriz
                 return (
-                  <tr key={it.id} className="border-t border-slate-100 align-top">
-                    <td className="p-2 text-slate-600 whitespace-nowrap">{(it.time || '').slice(0,5) || '-'}</td>
-                    <td className="p-2">
-                      <div className="font-medium text-xs">
+                  <TableRow key={it.id} className="align-top">
+                    <TableCell className="whitespace-nowrap p-2 text-slate-600">{(it.time || '').slice(0,5) || '-'}</TableCell>
+                    <TableCell className="p-2">
+                      <div className="text-xs font-medium">
                         <span className="pill" style={{ background: (it.category?.color || '#e2e8f0') + '22', color: it.category?.color || '#475569' }}>
                           {it.category?.name}
                         </span>
                       </div>
-                      {(isServ || isPeriz) && it.jenis_layanan?.name && <div className="text-xs text-slate-500 mt-1">{it.jenis_layanan.name}</div>}
-                      {!isServ && !isPeriz && it.location && <div className="text-xs text-slate-500 mt-1">📍 {it.location}</div>}
-                    </td>
-                    <td className="p-2">
+                      {(isServ || isPeriz) && it.jenis_layanan?.name && <div className="mt-1 text-xs text-slate-500">{it.jenis_layanan.name}</div>}
+                      {!isServ && !isPeriz && it.location && <div className="mt-1 text-xs text-slate-500">📍 {it.location}</div>}
+                    </TableCell>
+                    <TableCell className="p-2">
                       {isPeriz ? (
                         <div className="flex flex-wrap gap-1 text-[11px]">
-                          <span className="pill bg-slate-100 text-slate-600">Masuk: <b>{it.berkas_masuk ?? 0}</b></span>
-                          <span className="pill bg-amber-100 text-amber-700">Perbaikan: <b>{it.perlu_perbaikan ?? 0}</b></span>
-                          <span className="pill bg-blue-100 text-blue-700">Proses: <b>{it.proses ?? 0}</b></span>
-                          <span className="pill bg-emerald-100 text-emerald-700">Selesai: <b>{it.selesai ?? 0}</b></span>
+                          <Badge variant="secondary">Masuk: <b className="ml-1">{it.berkas_masuk ?? 0}</b></Badge>
+                          <Badge variant="warning">Perbaikan: <b className="ml-1">{it.perlu_perbaikan ?? 0}</b></Badge>
+                          <Badge className="bg-blue-100 text-blue-700">Proses: <b className="ml-1">{it.proses ?? 0}</b></Badge>
+                          <Badge variant="success">Selesai: <b className="ml-1">{it.selesai ?? 0}</b></Badge>
                         </div>
                       ) : isServ ? (
                         <>
-                          <div className="font-medium flex items-center gap-1 flex-wrap">
+                          <div className="flex flex-wrap items-center gap-1 font-medium">
                             {it.applicant_name || (it.jumlah > 1 ? null : '-')}{it.gender ? ` (${it.gender})` : ''}
-                            {it.jumlah > 1 && <span className="pill bg-sky-100 text-sky-700">×{it.jumlah} pemohon</span>}
+                            {it.jumlah > 1 && <Badge className="bg-sky-100 text-sky-700">×{it.jumlah} pemohon</Badge>}
                           </div>
                           {it.company && <div className="text-xs text-slate-500">{it.company}</div>}
-                          {it.nib && <div className="text-xs text-slate-400 font-mono">{it.nib}</div>}
+                          {it.nib && <div className="font-mono text-xs text-slate-400">{it.nib}</div>}
                         </>
                       ) : (
-                        <div className="text-xs text-slate-600 whitespace-pre-line">{it.notes || '-'}</div>
+                        <div className="whitespace-pre-line text-xs text-slate-600">{it.notes || '-'}</div>
                       )}
-                      <div className="text-xs text-slate-400 mt-1">{it.sub_bidang?.name}{it.loket?.name ? ' · ' + it.loket.name : ''}</div>
-                    </td>
-                    <td className="p-2 text-xs">
+                      <div className="mt-1 text-xs text-slate-400">{it.sub_bidang?.name}{it.loket?.name ? ' · ' + it.loket.name : ''}</div>
+                    </TableCell>
+                    <TableCell className="p-2 text-xs">
                       {it.complaint && <div><b>Aduan:</b> {it.complaint}</div>}
                       {it.solution && <div><b>Solusi:</b> {it.solution}</div>}
-                    </td>
-                    <td className="p-2">
+                    </TableCell>
+                    <TableCell className="p-2">
                       {(it.photos?.length > 0) ? (
                         <div className="flex flex-wrap gap-1">
                           {it.photos.slice(0, 4).map(p => (
                             <a key={p.id} href={p.url} target="_blank" rel="noreferrer">
-                              <img src={p.url} alt="" className="w-12 h-12 object-cover rounded border border-slate-200" />
+                              <img src={p.url} alt="" className="h-12 w-12 rounded border border-slate-200 object-cover" />
                             </a>
                           ))}
-                          {it.photos.length > 4 && <div className="text-xs text-slate-500 self-center">+{it.photos.length - 4}</div>}
+                          {it.photos.length > 4 && <div className="self-center text-xs text-slate-500">+{it.photos.length - 4}</div>}
                         </div>
                       ) : <span className="text-xs text-slate-400">—</span>}
-                    </td>
-                    <td className="p-2 text-xs text-slate-600">{it.petugas?.name || <span className="text-slate-300">—</span>}</td>
-                    <td className="p-2 text-xs text-slate-500">{it.report?.user?.name}</td>
-                    <td className="p-2 text-right whitespace-nowrap text-xs">
-                      <Link to={`/aktivitas/${it.id}`} className="text-brand-600 mr-3">Edit</Link>
+                    </TableCell>
+                    <TableCell className="p-2 text-xs text-slate-600">{it.petugas?.name || <span className="text-slate-300">—</span>}</TableCell>
+                    <TableCell className="p-2 text-xs text-slate-500">{it.report?.user?.name}</TableCell>
+                    <TableCell className="whitespace-nowrap p-2 text-right text-xs">
+                      <Link to={`/aktivitas/${it.id}`} className="mr-3 text-brand-600">Edit</Link>
                       <button onClick={() => remove(it.id)} className="text-red-600">Hapus</button>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )
               })}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
           </div>
         </div>
       ))}
@@ -487,9 +491,9 @@ export default function AktivitasPage() {
             <span className="text-slate-400">· total {data.total}</span>
           </div>
           <div className="flex items-center gap-2">
-            <button className="btn-ghost btn-sm" disabled={data.current_page <= 1} onClick={() => setPage(p => Math.max(1, p - 1))}>← Sebelumnya</button>
-            <span className="text-slate-600 whitespace-nowrap">Halaman {data.current_page} dari {data.last_page}</span>
-            <button className="btn-ghost btn-sm" disabled={data.current_page >= data.last_page} onClick={() => setPage(p => p + 1)}>Berikutnya →</button>
+            <Button variant="outline" size="sm" disabled={data.current_page <= 1} onClick={() => setPage(p => Math.max(1, p - 1))}>← Sebelumnya</Button>
+            <span className="whitespace-nowrap text-slate-600">Halaman {data.current_page} dari {data.last_page}</span>
+            <Button variant="outline" size="sm" disabled={data.current_page >= data.last_page} onClick={() => setPage(p => p + 1)}>Berikutnya →</Button>
           </div>
         </div>
       )}
@@ -499,18 +503,18 @@ export default function AktivitasPage() {
         title="Export Aktivitas ke Excel"
         description="Kosongkan filter untuk mengekspor semua. Pilih beberapa kategori/unit/sub-bidang bila perlu."
         footer={<>
-          <button className="btn-ghost" onClick={() => setShowExport(false)}>Batal</button>
-          <button className="btn-primary" onClick={runExport} disabled={busy}>{busy ? 'Menyiapkan…' : 'Unduh Excel'}</button>
+          <Button variant="outline" onClick={() => setShowExport(false)}>Batal</Button>
+          <Button onClick={runExport} disabled={busy}>{busy ? 'Menyiapkan…' : 'Unduh Excel'}</Button>
         </>}>
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="label">Dari Tanggal</label>
-              <input type="date" className="input" value={exp.from} onChange={(e) => setExp({ ...exp, from: e.target.value })} />
+              <Input type="date" value={exp.from} onChange={(e) => setExp({ ...exp, from: e.target.value })} />
             </div>
             <div>
               <label className="label">Sampai Tanggal</label>
-              <input type="date" className="input" value={exp.to} onChange={(e) => setExp({ ...exp, to: e.target.value })} />
+              <Input type="date" value={exp.to} onChange={(e) => setExp({ ...exp, to: e.target.value })} />
             </div>
           </div>
           <CheckList label="Kategori" options={categories} selected={exp.cats} onChange={(cats) => setExp({ ...exp, cats })} />
@@ -524,8 +528,8 @@ export default function AktivitasPage() {
         title="Import Aktivitas dari Excel"
         description="Unggah file .xlsx / .csv sesuai template. Setiap baris dibuat sebagai aktivitas baru."
         footer={<>
-          <button className="btn-ghost" onClick={() => setShowImport(false)}>Tutup</button>
-          <button className="btn-primary" onClick={runImport} disabled={busy || !importFile}>{busy ? 'Mengimpor…' : 'Impor'}</button>
+          <Button variant="outline" onClick={() => setShowImport(false)}>Tutup</Button>
+          <Button onClick={runImport} disabled={busy || !importFile}>{busy ? 'Mengimpor…' : 'Impor'}</Button>
         </>}>
         <div className="space-y-4">
           <div className="rounded-lg bg-brand-50 border border-brand-100 p-3 text-sm text-slate-600">
@@ -537,14 +541,13 @@ export default function AktivitasPage() {
                   options={categories.map((c) => ({ value: c.id, label: c.name }))}
                   onChange={setTplCat} />
               </div>
-              <button onClick={downloadTemplate} disabled={!tplCat}
-                className="btn-primary btn-sm whitespace-nowrap disabled:opacity-50">⬇️ Unduh Contoh</button>
+              <Button size="sm" onClick={downloadTemplate} disabled={!tplCat} className="whitespace-nowrap">⬇️ Unduh Contoh</Button>
             </div>
             <div className="text-xs text-slate-500 mt-2">Contoh berisi isian khusus kategori terpilih + sheet referensi jenis layanannya. Unit/sub-bidang otomatis mengikuti akun Anda.</div>
           </div>
           <div>
             <label className="label">File Excel / CSV</label>
-            <input type="file" accept=".xlsx,.csv,.txt" className="input"
+            <Input type="file" accept=".xlsx,.csv,.txt"
               onChange={(e) => { setImportFile(e.target.files?.[0] || null); setImportResult(null) }} />
           </div>
           {importResult && (
@@ -568,18 +571,18 @@ export default function AktivitasPage() {
         title="Unduh Custom"
         description="Atur rentang tanggal & jenis unduhan sesuai kebutuhan."
         footer={<>
-          <button className="btn-ghost" onClick={() => setShowCustom(false)}>Batal</button>
-          <button className="btn-primary" onClick={runCustom}>Unduh</button>
+          <Button variant="outline" onClick={() => setShowCustom(false)}>Batal</Button>
+          <Button onClick={runCustom}>Unduh</Button>
         </>}>
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="label">Dari Tanggal</label>
-              <input type="date" className="input" value={cust.from} onChange={(e) => setCust({ ...cust, from: e.target.value })} />
+              <Input type="date" value={cust.from} onChange={(e) => setCust({ ...cust, from: e.target.value })} />
             </div>
             <div>
               <label className="label">Sampai Tanggal</label>
-              <input type="date" className="input" value={cust.to} onChange={(e) => setCust({ ...cust, to: e.target.value })} />
+              <Input type="date" value={cust.to} onChange={(e) => setCust({ ...cust, to: e.target.value })} />
             </div>
           </div>
           <div>
