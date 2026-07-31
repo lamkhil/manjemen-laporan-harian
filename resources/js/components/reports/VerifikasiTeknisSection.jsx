@@ -4,6 +4,7 @@ import { getStoredUser } from '../../api/auth'
 import { useCachedData } from '../../lib/useCachedData'
 import Skeleton from '../Skeleton'
 import { SectionHeader, n } from './sectionUtils'
+import { Table, TableHeader, TableBody, TableFooter, TableRow, TableHead, TableCell } from '@/ui/table'
 
 const BASE = '/reports-rekap/verifikasi-teknis'
 
@@ -27,33 +28,33 @@ function FunnelTable({ caption, rows, cols, isTotal = false }) {
     <div className="card overflow-hidden">
       <div className={`px-3 py-2 border-b border-slate-200 font-semibold text-sm ${isTotal ? 'bg-sky-900 text-white' : 'bg-sky-50 text-sky-900'}`}>{caption}</div>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-slate-600 text-xs">
-            <tr>
-              <th className="p-2 text-left">Jenis Layanan</th>
-              {numCols.map((c) => <th key={c.key} className="p-2 text-center w-28">{c.label}</th>)}
-              {showKet && <th className="p-2 text-left">Keterangan</th>}
-            </tr>
-          </thead>
-          <tbody>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Jenis Layanan</TableHead>
+              {numCols.map((c) => <TableHead key={c.key} className="w-28 text-center">{c.label}</TableHead>)}
+              {showKet && <TableHead>Keterangan</TableHead>}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {(rows || []).length === 0 ? (
-              <tr><td colSpan={colCount} className="p-3 text-center text-slate-400">Tidak ada data.</td></tr>
+              <TableRow><TableCell colSpan={colCount} className="p-3 text-center text-slate-400">Tidak ada data.</TableCell></TableRow>
             ) : rows.map((r, i) => (
-              <tr key={i} className="border-t border-slate-100 align-top">
-                <td className="p-2 font-medium text-slate-700">{r.name}</td>
-                {numCols.map((c) => <td key={c.key} className={`p-2 text-center tabular-nums ${c.cls}`}>{n(r[c.key])}</td>)}
-                {showKet && <td className="p-2 text-xs text-slate-500 whitespace-pre-line">{r.keterangan || '-'}</td>}
-              </tr>
+              <TableRow key={i} className="align-top">
+                <TableCell className="p-2 font-medium text-slate-700">{r.name}</TableCell>
+                {numCols.map((c) => <TableCell key={c.key} className={`p-2 text-center tabular-nums ${c.cls}`}>{n(r[c.key])}</TableCell>)}
+                {showKet && <TableCell className="p-2 text-xs text-slate-500 whitespace-pre-line">{r.keterangan || '-'}</TableCell>}
+              </TableRow>
             ))}
-          </tbody>
-          <tfoot>
-            <tr className="border-t-2 border-slate-200 bg-slate-50 font-semibold">
-              <td className="p-2">Jumlah</td>
-              {numCols.map((c) => <td key={c.key} className={`p-2 text-center tabular-nums ${c.cls}`}>{tot[c.key]}</td>)}
-              {showKet && <td className="p-2" />}
-            </tr>
-          </tfoot>
-        </table>
+          </TableBody>
+          <TableFooter>
+            <TableRow>
+              <TableCell className="p-2">Jumlah</TableCell>
+              {numCols.map((c) => <TableCell key={c.key} className={`p-2 text-center tabular-nums ${c.cls}`}>{tot[c.key]}</TableCell>)}
+              {showKet && <TableCell className="p-2" />}
+            </TableRow>
+          </TableFooter>
+        </Table>
       </div>
     </div>
   )

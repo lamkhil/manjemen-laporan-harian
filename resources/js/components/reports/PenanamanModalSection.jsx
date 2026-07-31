@@ -6,6 +6,7 @@ import { notify } from '../../lib/toast'
 import Skeleton from '../Skeleton'
 import ActionGroup from '../ActionGroup'
 import { SectionHeader, nf } from './sectionUtils'
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/ui/table'
 
 const BASE = '/reports-rekap/penanaman-modal'
 
@@ -66,30 +67,30 @@ export default function PenanamanModalSection({ from, to }) {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm min-w-[900px]">
-                <thead className="bg-slate-50 text-slate-600 text-xs">
-                  <tr>
-                    <th className="p-2 text-left w-24">Tanggal</th>
-                    <th className="p-2 text-left w-14">Waktu</th>
-                    <th className="p-2 text-left">Kategori / Jenis Layanan</th>
-                    <th className="p-2 text-left">Pemohon / Lokasi</th>
-                    <th className="p-2 text-left">Detail</th>
-                    <th className="p-2 text-left w-32">Foto</th>
-                  </tr>
-                </thead>
-                <tbody>
+              <Table className="min-w-[900px]">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-24">Tanggal</TableHead>
+                    <TableHead className="w-14">Waktu</TableHead>
+                    <TableHead>Kategori / Jenis Layanan</TableHead>
+                    <TableHead>Pemohon / Lokasi</TableHead>
+                    <TableHead>Detail</TableHead>
+                    <TableHead className="w-32">Foto</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {items.map((it) => {
                     const isServ = !!it.category?.is_service
                     const d = (it.report?.report_date || '').slice(0, 10)
                     return (
-                      <tr key={it.id} className="border-t border-slate-100 align-top">
-                        <td className="p-2 text-slate-600 whitespace-nowrap">{d}</td>
-                        <td className="p-2 text-slate-600 whitespace-nowrap">{(it.time || '').slice(0, 5) || '-'}</td>
-                        <td className="p-2">
+                      <TableRow key={it.id} className="align-top">
+                        <TableCell className="p-2 text-slate-600 whitespace-nowrap">{d}</TableCell>
+                        <TableCell className="p-2 text-slate-600 whitespace-nowrap">{(it.time || '').slice(0, 5) || '-'}</TableCell>
+                        <TableCell className="p-2">
                           <span className="pill" style={{ background: (it.category?.color || '#e2e8f0') + '22', color: it.category?.color || '#475569' }}>{it.category?.name}</span>
                           {it.jenis_layanan?.name && <div className="text-xs text-slate-500 mt-1">{it.jenis_layanan.name}</div>}
-                        </td>
-                        <td className="p-2 text-xs text-slate-600">
+                        </TableCell>
+                        <TableCell className="p-2 text-xs text-slate-600">
                           {(it.applicant_name || (!isServ && it.location)) ? (
                             <>
                               {it.applicant_name && <div className="font-medium text-slate-700">{it.applicant_name}{it.gender ? ` (${it.gender})` : ''}</div>}
@@ -97,20 +98,20 @@ export default function PenanamanModalSection({ from, to }) {
                             </>
                           ) : <span className="text-slate-300">-</span>}
                           {it.company && <div className="text-slate-500">{it.company}</div>}
-                        </td>
-                        <td className="p-2 text-xs text-slate-600">
+                        </TableCell>
+                        <TableCell className="p-2 text-xs text-slate-600">
                           {it.purpose && <div><b>Keperluan:</b> {it.purpose}</div>}
                           {it.complaint && <div><b>Aduan:</b> {it.complaint}</div>}
                           {it.solution && <div><b>Solusi:</b> {it.solution}</div>}
                           {it.notes && <div className="whitespace-pre-line text-slate-500">{it.notes}</div>}
                           {!(it.purpose || it.complaint || it.solution || it.notes) && <span className="text-slate-300">-</span>}
-                        </td>
-                        <td className="p-2"><Photos photos={it.photos} /></td>
-                      </tr>
+                        </TableCell>
+                        <TableCell className="p-2"><Photos photos={it.photos} /></TableCell>
+                      </TableRow>
                     )
                   })}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
             {total > items.length && (
               <div className="px-3 py-2 border-t border-slate-100 text-xs text-slate-500">Menampilkan {nf(items.length)} dari {nf(total)} aktivitas.</div>
