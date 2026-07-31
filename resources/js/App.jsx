@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import Layout from './components/Layout'
+import { Toaster } from '@/ui/sonner'
 import { getToken, getStoredUser, isAdmin, canManageMaster } from './api/auth'
 
 // Code-splitting: tiap halaman jadi chunk terpisah → load awal lebih kecil & cepat.
@@ -93,6 +94,7 @@ export default function App() {
       <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Suspense>
+      <Toaster />
     </>
   )
 }

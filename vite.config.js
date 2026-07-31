@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import laravel from 'laravel-vite-plugin';
 import react from '@vitejs/plugin-react';
+import { fileURLToPath, URL } from 'node:url';
 
 export default defineConfig({
     plugins: [
@@ -10,6 +11,12 @@ export default defineConfig({
         }),
         react(),
     ],
+    resolve: {
+        alias: {
+            // Dipakai komponen shadcn (import "@/ui/...", "@/lib/utils").
+            '@': fileURLToPath(new URL('./resources/js', import.meta.url)),
+        },
+    },
     build: {
         rollupOptions: {
             output: {

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, Navigate } from 'react-router-dom'
 import { login, getToken } from '../api/auth'
 import { api } from '../api/client'
+import { Button } from '@/ui/button'
+import { Input } from '@/ui/input'
 
 function loadTurnstileScript() {
   return new Promise((resolve) => {
@@ -28,7 +30,7 @@ function FeatureItem({ children }) {
       <span className="mt-0.5 grid place-items-center w-5 h-5 rounded-full bg-amber-400/20 text-amber-300 shrink-0">
         <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </span>
-      <span className="text-sm text-blue-50">{children}</span>
+      <span className="text-sm text-red-50">{children}</span>
     </li>
   )
 }
@@ -129,7 +131,7 @@ export default function LoginPage() {
             </div>
             <div>
               <div className="font-bold tracking-tight leading-none">LaporCak</div>
-              <div className="text-xs text-blue-100">DPMPTSP Kota Surabaya</div>
+              <div className="text-xs text-red-100">DPMPTSP Kota Surabaya</div>
             </div>
           </div>
         </div>
@@ -138,7 +140,7 @@ export default function LoginPage() {
           <h2 className="text-3xl font-bold leading-tight tracking-tight">
             Laporan dan Portal Catatan<br />Aktivitas Kinerja.
           </h2>
-          <p className="mt-3 text-sm text-blue-100/90 leading-relaxed">
+          <p className="mt-3 text-sm text-red-100/90 leading-relaxed">
             Catat, pantau, dan rekap aktivitas kinerja pelayanan setiap unit dalam satu platform terpusat.
           </p>
           <ul className="mt-8 space-y-3">
@@ -148,7 +150,7 @@ export default function LoginPage() {
           </ul>
         </div>
 
-        <div className="relative text-xs text-blue-200/80">
+        <div className="relative text-xs text-red-200/80">
           © {new Date().getFullYear()} Dinas Penanaman Modal & PTSP Kota Surabaya
         </div>
       </div>
@@ -175,8 +177,7 @@ export default function LoginPage() {
           <form onSubmit={onSubmit} className="space-y-4">
             <div>
               <label className="label">NIP / NIK</label>
-              <input
-                className="input"
+              <Input
                 type="text"
                 autoComplete="username"
                 value={nip}
@@ -189,8 +190,8 @@ export default function LoginPage() {
             <div>
               <label className="label">Kata Sandi</label>
               <div className="relative">
-                <input
-                  className="input pr-11"
+                <Input
+                  className="pr-11"
                   type={showPwd ? 'text' : 'password'}
                   autoComplete="current-password"
                   value={password}
@@ -225,14 +226,14 @@ export default function LoginPage() {
               </div>
             )}
 
-            <button className="btn-primary w-full py-2.5 text-sm" disabled={loading || (!!siteKey && !captchaToken)}>
+            <Button type="submit" className="w-full" disabled={loading || (!!siteKey && !captchaToken)}>
               {loading ? (
                 <>
                   <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" /></svg>
                   Memproses…
                 </>
               ) : 'Masuk'}
-            </button>
+            </Button>
           </form>
 
           <p className="mt-8 text-center text-xs text-slate-500">

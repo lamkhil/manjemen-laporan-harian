@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import Select from './Select'
+import { Button } from '@/ui/button'
+import { Input } from '@/ui/input'
 import {
   createSurvey, updateSurvey, LAINNYA,
   FREKUENSI_OPTIONS, BENTUK_OPTIONS, PEMBERI_OPTIONS, TUJUAN_OPTIONS, NILAI_OPTIONS,
@@ -42,7 +44,7 @@ function EnumField({ label, required, value, options, onChange, lainValue, onLai
       <Select value={value} placeholder="— Pilih —" clearable searchable={options.length > 7}
         options={options.map((o) => ({ value: o, label: o }))} onChange={onChange} />
       {value === LAINNYA && (
-        <input className="input mt-2" value={lainValue} onChange={(e) => onLainChange(e.target.value)}
+        <Input className="mt-2" value={lainValue} onChange={(e) => onLainChange(e.target.value)}
           placeholder={lainPlaceholder || 'Sebutkan lainnya…'} />
       )}
     </div>
@@ -155,7 +157,7 @@ export default function GratifikasiForm({ initial = null, onSuccess, onCancel })
               onChange={(v) => set({ pemberi: v })} lainValue={form.pemberi_lain} onLainChange={(v) => set({ pemberi_lain: v })} />
             <div>
               <label className="label">Nama/instansi pemberi <span className="text-slate-400">(opsional)</span></label>
-              <input className="input" value={form.pemberi_nama} onChange={(e) => set({ pemberi_nama: e.target.value })} placeholder="mis. PT Maju Jaya" />
+              <Input value={form.pemberi_nama} onChange={(e) => set({ pemberi_nama: e.target.value })} placeholder="mis. PT Maju Jaya" />
             </div>
             <EnumField label="5. Tujuan/alasan pemberian" required value={form.tujuan} options={TUJUAN_OPTIONS}
               onChange={(v) => set({ tujuan: v })} lainValue={form.tujuan_lain} onLainChange={(v) => set({ tujuan_lain: v })} />
@@ -212,19 +214,19 @@ export default function GratifikasiForm({ initial = null, onSuccess, onCancel })
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3 pt-1">
               <div>
                 <label className="label">Tanggal penerimaan</label>
-                <input className="input" type="date" value={form.tanggal_penerimaan} onChange={(e) => set({ tanggal_penerimaan: e.target.value })} />
+                <Input type="date" value={form.tanggal_penerimaan} onChange={(e) => set({ tanggal_penerimaan: e.target.value })} />
               </div>
               <div>
                 <label className="label">Estimasi nilai nominal (Rp)</label>
-                <input className="input" type="number" min="0" value={form.nilai} onChange={(e) => set({ nilai: e.target.value })} placeholder="mis. 250000" />
+                <Input type="number" min="0" value={form.nilai} onChange={(e) => set({ nilai: e.target.value })} placeholder="mis. 250000" />
               </div>
               <div>
                 <label className="label">Lokasi kejadian</label>
-                <input className="input" value={form.lokasi} onChange={(e) => set({ lokasi: e.target.value })} placeholder="mis. kantor, MPP" />
+                <Input value={form.lokasi} onChange={(e) => set({ lokasi: e.target.value })} placeholder="mis. kantor, MPP" />
               </div>
               <div>
                 <label className="label">Hubungan dengan pemberi</label>
-                <input className="input" value={form.hubungan} onChange={(e) => set({ hubungan: e.target.value })} placeholder="mis. rekanan, pemohon izin" />
+                <Input value={form.hubungan} onChange={(e) => set({ hubungan: e.target.value })} placeholder="mis. rekanan, pemohon izin" />
               </div>
               <div className="md:col-span-2">
                 <label className="label">Uraian peristiwa</label>
@@ -244,8 +246,8 @@ export default function GratifikasiForm({ initial = null, onSuccess, onCancel })
       {error && <div className="text-xs text-red-600">{error}</div>}
 
       <div className="flex justify-end gap-2 pt-1">
-        {onCancel && <button type="button" className="btn-ghost" onClick={onCancel} disabled={saving}>Batal</button>}
-        <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan Survei'}</button>
+        {onCancel && <Button type="button" variant="outline" onClick={onCancel} disabled={saving}>Batal</Button>}
+        <Button type="submit" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan Survei'}</Button>
       </div>
     </form>
   )

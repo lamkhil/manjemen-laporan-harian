@@ -8,6 +8,8 @@ import { TableSkeleton, StatCardSkeleton } from '../components/Skeleton'
 import Modal from '../components/Modal'
 import PeriodFilter from '../components/PeriodFilter'
 import GratifikasiForm from '../components/GratifikasiForm'
+import { Button } from '@/ui/button'
+import { Input } from '@/ui/input'
 import { fetchSurveys, deleteSurvey, fetchSurveyRekap, LAINNYA } from '../api/gratifikasi'
 
 const nf = (v) => Number(v || 0).toLocaleString('id-ID')
@@ -92,7 +94,7 @@ function RekapTab({ user }) {
   return (
     <div className="space-y-5">
       <div className="flex justify-end">
-        <button className="btn-ghost" onClick={downloadPdf}>⬇️ Unduh PDF</button>
+        <Button variant="outline" onClick={downloadPdf}>⬇️ Unduh PDF</Button>
       </div>
       <PeriodFilter onChange={setPeriod} storageKey="gratifikasi-rekap" />
 
@@ -170,13 +172,13 @@ function RiwayatTab({ me, isAdmin }) {
       <div className="flex items-center justify-between gap-2 flex-wrap">
         {refreshing && <span className="text-xs text-slate-400 animate-pulse">memperbarui…</span>}
         {/* Admin dikecualikan dari proses pengisian survei. */}
-        {!isAdmin && <button className="btn-primary ml-auto" onClick={() => setEditing('new')}>+ Isi Survei</button>}
+        {!isAdmin && <Button className="ml-auto" onClick={() => setEditing('new')}>+ Isi Survei</Button>}
       </div>
 
       <div className="card p-3 flex flex-col sm:flex-row gap-2 sm:items-end">
         <div className="flex-1">
           <label className="label">Cari</label>
-          <input className="input" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Pemberi, jenis, uraian, atau nama…" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Pemberi, jenis, uraian, atau nama…" />
         </div>
         <div className="sm:w-56">
           <label className="label">Status</label>

@@ -5,11 +5,15 @@ import { confirmDialog } from '../lib/confirm'
 import { TableSkeleton } from './Skeleton'
 import Select from './Select'
 import Modal from './Modal'
+import { Button } from '@/ui/button'
+import { Input } from '@/ui/input'
+import { Badge } from '@/ui/badge'
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/ui/table'
 
 function pillAktif(active) {
   return active
-    ? <span className="pill bg-emerald-100 text-emerald-700">aktif</span>
-    : <span className="pill bg-slate-100 text-slate-500">nonaktif</span>
+    ? <Badge variant="success">aktif</Badge>
+    : <Badge variant="secondary">nonaktif</Badge>
 }
 
 function blankValue(field) {
@@ -141,7 +145,7 @@ export default function RelationManager({
           {description && <div className="text-xs text-slate-500 mt-0.5">{description}</div>}
         </div>
         {canManage && (
-          <button className="btn-primary btn-sm" onClick={startNew}>+ {createLabel || title}</button>
+          <Button size="sm" onClick={startNew}>+ {createLabel || title}</Button>
         )}
       </div>
 
@@ -177,7 +181,7 @@ export default function RelationManager({
                   ) : fl.type === 'textarea' ? (
                     <textarea className="input" rows={2} value={form[fl.name] ?? ''} onChange={(e) => setField(fl.name, e.target.value)} />
                   ) : (
-                    <input className="input" type={fl.type || 'text'} required={fl.required} value={form[fl.name] ?? ''} onChange={(e) => setField(fl.name, fl.type === 'number' ? e.target.value : e.target.value)} />
+                    <Input type={fl.type || 'text'} required={fl.required} value={form[fl.name] ?? ''} onChange={(e) => setField(fl.name, e.target.value)} />
                   )}
                 </div>
               )
@@ -185,32 +189,32 @@ export default function RelationManager({
           </div>
           {error && <div className="text-xs text-red-600">{error}</div>}
           <div className="flex justify-end gap-2 pt-1">
-            <button className="btn-ghost" type="button" onClick={cancel}>Batal</button>
-            <button className="btn-primary" type="submit">Simpan</button>
+            <Button variant="outline" type="button" onClick={cancel}>Batal</Button>
+            <Button type="submit">Simpan</Button>
           </div>
         </form>
       </Modal>
 
       <div className="overflow-x-auto">
-        <table className="data-table">
-          <thead>
-            <tr>
-              {columns.map((c) => <th key={c.key} className={c.align === 'center' ? 'text-center' : ''}>{c.label}</th>)}
-              {(canManage || rowActions) && <th></th>}
-            </tr>
-          </thead>
-          <tbody>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              {columns.map((c) => <TableHead key={c.key} className={c.align === 'center' ? 'text-center' : ''}>{c.label}</TableHead>)}
+              {(canManage || rowActions) && <TableHead></TableHead>}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {loading && <TableSkeleton rows={3} cols={colCount} />}
-            {!loading && items.length === 0 && <tr><td className="text-slate-400 text-center py-6" colSpan={colCount}>Belum ada data.</td></tr>}
+            {!loading && items.length === 0 && <TableRow><TableCell className="py-6 text-center text-slate-400" colSpan={colCount}>Belum ada data.</TableCell></TableRow>}
             {!loading && items.map((row) => (
-              <tr key={row.id}>
+              <TableRow key={row.id}>
                 {columns.map((c) => (
-                  <td key={c.key} className={c.align === 'center' ? 'text-center' : (c.muted ? 'text-slate-600 text-xs' : 'text-slate-700')}>
+                  <TableCell key={c.key} className={c.align === 'center' ? 'text-center' : (c.muted ? 'text-xs text-slate-600' : 'text-slate-700')}>
                     {c.render ? c.render(row) : (row[c.key] ?? '-')}
-                  </td>
+                  </TableCell>
                 ))}
                 {(canManage || rowActions) && (
-                  <td className="text-right whitespace-nowrap">
+                  <TableCell className="whitespace-nowrap text-right">
                     {rowActions?.(row)}
                     {canManage && (() => {
                       const locked = rowLock?.(row)
@@ -235,12 +239,12 @@ export default function RelationManager({
                         </>
                       )
                     })()}
-                  </td>
+                  </TableCell>
                 )}
-              </tr>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </div>
   )

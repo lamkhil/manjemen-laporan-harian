@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import Select from './Select'
+import { Button } from '@/ui/button'
+import { Input } from '@/ui/input'
 import { isoWeekToRange, monthToRange, currentWeekString, oneYearAgo, isoWeeksInYear } from '../lib/period'
 
 const today = new Date().toISOString().slice(0, 10)
@@ -67,15 +69,14 @@ export default function PeriodFilter({ onChange, extra, storageKey }) {
     <div className="card p-3 space-y-3">
       <div className="flex flex-wrap gap-1">
         {[['harian', 'Harian'], ['mingguan', 'Mingguan'], ['bulanan', 'Bulanan'], ['rentang', 'Rentang Tanggal']].map(([m, lbl]) => (
-          <button key={m} type="button" onClick={() => setMode(m)}
-            className={`btn-sm rounded-lg ${mode === m ? 'btn-primary' : 'btn-ghost'}`}>{lbl}</button>
+          <Button key={m} type="button" size="sm" variant={mode === m ? 'default' : 'outline'} onClick={() => setMode(m)}>{lbl}</Button>
         ))}
       </div>
       <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-start">
         {mode === 'harian' && (
           <div>
             <label className="label">Tanggal</label>
-            <input type="date" className="input" max={today} value={date} onChange={(e) => setDate(e.target.value)} />
+            <Input type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
         )}
         {mode === 'mingguan' && (
@@ -108,12 +109,12 @@ export default function PeriodFilter({ onChange, extra, storageKey }) {
           <>
             <div>
               <label className="label">Dari</label>
-              <input type="date" className="input" min={minDate} max={today} value={rangeFrom}
+              <Input type="date" min={minDate} max={today} value={rangeFrom}
                 onChange={(e) => { const v = e.target.value; setRangeFrom(v); if (rangeTo < v) setRangeTo(v) }} />
             </div>
             <div>
               <label className="label">Sampai</label>
-              <input type="date" className="input" min={rangeFrom} max={today} value={rangeTo}
+              <Input type="date" min={rangeFrom} max={today} value={rangeTo}
                 onChange={(e) => { const v = e.target.value; setRangeTo(v); if (v < rangeFrom) setRangeFrom(v) }} />
             </div>
           </>

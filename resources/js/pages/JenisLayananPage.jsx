@@ -9,6 +9,8 @@ import { TableSkeleton } from '../components/Skeleton'
 import Modal from '../components/Modal'
 import Select from '../components/Select'
 import CheckList from '../components/CheckList'
+import { Button } from '@/ui/button'
+import { Input } from '@/ui/input'
 import { catLevelBadge } from './BidangDetailPage'
 
 const empty = {
@@ -102,7 +104,7 @@ export default function JenisLayananPage() {
           </div>
           <p className="page-sub mt-0.5">Kelola semua jenis layanan & cakupannya (ikut kategori / global / bidang / sub bidang).</p>
         </div>
-        {isAdmin && <button className="btn-primary" onClick={startNew}>+ Jenis Layanan</button>}
+        {isAdmin && <Button onClick={startNew}>+ Jenis Layanan</Button>}
       </div>
 
       <Modal open={!!editing} onClose={cancel} size="lg"
@@ -111,7 +113,7 @@ export default function JenisLayananPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
               <label className="label">Nama</label>
-              <input className="input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <Input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </div>
             <div>
               <label className="label">Kategori</label>
@@ -126,7 +128,7 @@ export default function JenisLayananPage() {
             </div>
             <div>
               <label className="label">Urutan</label>
-              <input className="input" type="number" value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: +e.target.value })} />
+              <Input type="number" value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: +e.target.value })} />
             </div>
 
             <div className="md:col-span-2">
@@ -137,8 +139,7 @@ export default function JenisLayananPage() {
                 <>
                   <div className="flex flex-wrap gap-1">
                     {LEVELS.map(([v, lbl]) => (
-                      <button key={v} type="button" onClick={() => setForm({ ...form, scope_level: v })}
-                        className={`btn-sm rounded-lg ${form.scope_level === v ? 'btn-primary' : 'btn-ghost'}`}>{lbl}</button>
+                      <Button key={v} type="button" size="sm" variant={form.scope_level === v ? 'default' : 'outline'} onClick={() => setForm({ ...form, scope_level: v })}>{lbl}</Button>
                     ))}
                   </div>
                   <p className="text-[11px] text-slate-400 mt-1">Ikut Kategori = tampil mengikuti cakupan kategorinya. Global = semua unit.</p>
@@ -160,7 +161,7 @@ export default function JenisLayananPage() {
 
             <div className="md:col-span-2">
               <label className="label">Deskripsi</label>
-              <input className="input" value={form.description || ''} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+              <Input value={form.description || ''} onChange={(e) => setForm({ ...form, description: e.target.value })} />
             </div>
             <label className="inline-flex items-center gap-2 text-sm">
               <input type="checkbox" checked={!!form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} /> Aktif
@@ -168,14 +169,14 @@ export default function JenisLayananPage() {
           </div>
           {error && <div className="text-xs text-red-600">{error}</div>}
           <div className="flex justify-end gap-2 pt-1">
-            <button className="btn-ghost" type="button" onClick={cancel}>Batal</button>
-            <button className="btn-primary" type="submit">Simpan</button>
+            <Button variant="outline" type="button" onClick={cancel}>Batal</Button>
+            <Button type="submit">Simpan</Button>
           </div>
         </form>
       </Modal>
 
       <div className="card p-3">
-        <input className="input" placeholder="Cari jenis layanan…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <Input placeholder="Cari jenis layanan…" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
 
       <div className="card overflow-hidden">

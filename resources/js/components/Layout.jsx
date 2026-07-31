@@ -103,7 +103,9 @@ export default function Layout() {
 
   const navCls = ({ isActive }) =>
     `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-      isActive ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+      isActive
+        ? 'bg-merah-emas text-white shadow-sm ring-1 ring-inset ring-gold-400/50'
+        : 'text-slate-600 hover:bg-accent hover:text-accent-foreground'
     }`
 
   const initials = (user?.name || '?').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()
@@ -122,7 +124,19 @@ export default function Layout() {
 
   const SidebarBody = (
     <>
-      <div className="px-4 py-4 border-b border-slate-200">{Brand}</div>
+      <div className="px-4 py-4 border-b border-slate-200 space-y-3">
+        {Brand}
+        {/* Penanda HUT RI ke-81 — chip emas Garuda. */}
+        <div className="flex items-center gap-2 rounded-lg border border-gold-500/60 bg-gold-50 px-2.5 py-1.5">
+          <svg className="w-4 h-4 shrink-0 text-gold-600" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2l2.4 5 5.6.8-4 4 .9 5.5L12 19.8 7.1 22.3 8 16.8l-4-4 5.6-.8z" />
+          </svg>
+          <span className="text-[11px] font-bold leading-tight text-gold-900">
+            Dirgahayu RI ke-81
+            <span className="block font-medium text-gold-700">17 Agustus 2026</span>
+          </span>
+        </div>
+      </div>
       <nav className="p-3 space-y-4 flex-1 overflow-y-auto">
         {sections.map((s, i) => (
           (s.show === undefined || s.show) && s.items.length > 0 && (
@@ -150,9 +164,13 @@ export default function Layout() {
   )
 
   return (
-    <div className="min-h-screen flex bg-slate-100">
+    <div className="min-h-screen flex flex-col bg-slate-100">
+      {/* Pita HUT RI ke-81 — gradasi merah → oranye → emas Garuda, sepanjang layar. */}
+      <div className="h-2 w-full bg-merah-emas" />
+
+      <div className="flex flex-1 min-h-0">
       {/* Desktop sidebar */}
-      <aside className="w-64 bg-white border-r border-slate-200 hidden md:flex md:flex-col md:sticky md:top-0 md:h-screen">
+      <aside className="w-64 bg-white border-r border-slate-200 hidden md:flex md:flex-col md:sticky md:top-0 md:h-[calc(100vh-8px)]">
         {SidebarBody}
       </aside>
 
@@ -207,11 +225,12 @@ export default function Layout() {
           </div>
         </main>
       </div>
+      </div>
 
       {/* FAB global: Aktivitas Baru (disembunyikan saat sudah di form aktivitas) */}
       {!location.pathname.startsWith('/aktivitas/') && (
         <Link to="/aktivitas/new" aria-label="Aktivitas Baru"
-          className="fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-brand-600 text-white shadow-lg shadow-brand-600/30 hover:bg-brand-700 active:scale-95 transition pl-4 pr-5 h-14">
+          className="fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-merah-emas text-white shadow-lg shadow-brand-600/30 ring-2 ring-gold-400/60 hover:brightness-95 active:scale-95 transition pl-4 pr-5 h-14">
           <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
           <span className="font-semibold text-sm hidden sm:block">Aktivitas Baru</span>
         </Link>

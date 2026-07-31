@@ -8,6 +8,10 @@ import { confirmDialog } from '../lib/confirm'
 import { TableSkeleton } from '../components/Skeleton'
 import Modal from '../components/Modal'
 import CheckList from '../components/CheckList'
+import { Button } from '@/ui/button'
+import { Input } from '@/ui/input'
+import { Badge } from '@/ui/badge'
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/ui/table'
 
 const empty = { name: '', color: '#3b82f6', scope_level: 'global', bidang_ids: [], sub_bidang_ids: [], is_violation: false, is_service: false, is_perizinan: false, is_count_only: false, is_active: true, sort_order: 0, description: '' }
 
@@ -74,7 +78,7 @@ export default function CategoriesPage() {
           </div>
           <p className="page-sub mt-0.5">Klasifikasi umum aktivitas (Pelayanan, Konsultasi, dll).</p>
         </div>
-        {isAdmin && <button className="btn-primary" onClick={startNew}>+ Kategori</button>}
+        {isAdmin && <Button onClick={startNew}>+ Kategori</Button>}
       </div>
 
       <Modal open={!!editing} onClose={cancel} size="lg"
@@ -83,18 +87,17 @@ export default function CategoriesPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
               <label className="label">Nama</label>
-              <input className="input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <Input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </div>
             <div>
               <label className="label">Warna</label>
-              <input className="input" type="color" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} />
+              <Input type="color" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} />
             </div>
             <div className="md:col-span-2">
               <label className="label">Tingkat Tampil</label>
               <div className="flex flex-wrap gap-1">
                 {[['global', 'Global (semua unit)'], ['bidang', 'Per Bidang'], ['sub_bidang', 'Per Sub Bidang']].map(([v, lbl]) => (
-                  <button key={v} type="button" onClick={() => setForm({ ...form, scope_level: v })}
-                    className={`btn-sm rounded-lg ${form.scope_level === v ? 'btn-primary' : 'btn-ghost'}`}>{lbl}</button>
+                  <Button key={v} type="button" size="sm" variant={form.scope_level === v ? 'default' : 'outline'} onClick={() => setForm({ ...form, scope_level: v })}>{lbl}</Button>
                 ))}
               </div>
               <p className="text-[11px] text-slate-400 mt-1">Global = berlaku di semua unit. Per Bidang/Sub Bidang = pilih satu atau beberapa.</p>
@@ -133,45 +136,45 @@ export default function CategoriesPage() {
           </div>
           {error && <div className="text-xs text-red-600">{error}</div>}
           <div className="flex justify-end gap-2 pt-1">
-            <button className="btn-ghost" type="button" onClick={cancel}>Batal</button>
-            <button className="btn-primary" type="submit">Simpan</button>
+            <Button variant="outline" type="button" onClick={cancel}>Batal</Button>
+            <Button type="submit">Simpan</Button>
           </div>
         </form>
       </Modal>
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
-        <table className="data-table min-w-[720px]">
-          <thead>
-            <tr><th>Nama</th><th>Cakupan</th><th className="text-center">Warna</th><th className="text-center">Input Pelanggaran</th><th className="text-center">Pelayanan</th><th className="text-center">Aktif</th><th></th></tr>
-          </thead>
-          <tbody>
+        <Table className="min-w-[720px]">
+          <TableHeader>
+            <TableRow><TableHead>Nama</TableHead><TableHead>Cakupan</TableHead><TableHead className="text-center">Warna</TableHead><TableHead className="text-center">Input Pelanggaran</TableHead><TableHead className="text-center">Pelayanan</TableHead><TableHead className="text-center">Aktif</TableHead><TableHead></TableHead></TableRow>
+          </TableHeader>
+          <TableBody>
             {loading && <TableSkeleton rows={4} cols={7} />}
-            {!loading && items.length === 0 && <tr><td className="text-slate-500 text-center py-8" colSpan={7}>Tidak ada data.</td></tr>}
+            {!loading && items.length === 0 && <TableRow><TableCell className="py-8 text-center text-slate-500" colSpan={7}>Tidak ada data.</TableCell></TableRow>}
             {items.map((c) => (
-              <tr key={c.id}>
-                <td className="font-medium text-slate-800">{c.name}</td>
-                <td className="text-xs text-slate-500">
+              <TableRow key={c.id}>
+                <TableCell className="font-medium text-slate-800">{c.name}</TableCell>
+                <TableCell className="text-xs text-slate-500">
                   {c.scope_level === 'bidang'
                     ? <>Bidang: {(c.bidangs || []).map((b) => b.name).join(', ') || '—'}</>
                     : c.scope_level === 'sub_bidang'
                       ? <>Sub: {(c.sub_bidangs || []).map((s) => s.name).join(', ') || '—'}</>
-                      : <span className="pill bg-slate-100 text-slate-500">Global</span>}
-                </td>
-                <td className="text-center"><span className="inline-block w-5 h-5 rounded ring-1 ring-slate-200" style={{ background: c.color }} /></td>
-                <td className="text-center">{c.is_violation ? <span className="pill bg-red-100 text-red-700">YA</span> : <span className="text-slate-300">—</span>}</td>
-                <td className="text-center">{c.is_service ? <span className="pill bg-sky-100 text-sky-700">YA</span> : <span className="text-slate-300">—</span>}</td>
-                <td className="text-center">{c.is_active ? <span className="pill bg-emerald-100 text-emerald-700">aktif</span> : <span className="pill bg-slate-100 text-slate-500">nonaktif</span>}</td>
-                <td className="text-right whitespace-nowrap">
+                      : <Badge variant="secondary">Global</Badge>}
+                </TableCell>
+                <TableCell className="text-center"><span className="inline-block h-5 w-5 rounded ring-1 ring-slate-200" style={{ background: c.color }} /></TableCell>
+                <TableCell className="text-center">{c.is_violation ? <Badge variant="destructive">YA</Badge> : <span className="text-slate-300">—</span>}</TableCell>
+                <TableCell className="text-center">{c.is_service ? <Badge className="bg-sky-100 text-sky-700">YA</Badge> : <span className="text-slate-300">—</span>}</TableCell>
+                <TableCell className="text-center">{c.is_active ? <Badge variant="success">aktif</Badge> : <Badge variant="secondary">nonaktif</Badge>}</TableCell>
+                <TableCell className="whitespace-nowrap text-right">
                   {isAdmin && <>
                     <button className="font-medium text-brand-600 hover:text-brand-700" onClick={() => startEdit(c)}>Edit</button>
                     <button className="ml-3 font-medium text-red-600 hover:text-red-700" onClick={() => remove(c.id)}>Hapus</button>
                   </>}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
         </div>
       </div>
     </div>
