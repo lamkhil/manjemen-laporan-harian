@@ -10,6 +10,10 @@ import RelationManager, { pillAktif } from '../components/RelationManager'
 import { catLevelBadge } from './BidangDetailPage'
 import { TableSkeleton } from '../components/Skeleton'
 import Modal from '../components/Modal'
+import { Button } from '@/ui/button'
+import { Input } from '@/ui/input'
+import { Badge } from '@/ui/badge'
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/ui/table'
 
 const empty = { name: '', description: '', is_active: true, sort_order: 0 }
 
@@ -61,7 +65,7 @@ export default function BidangPage() {
           </div>
           <p className="page-sub mt-0.5">Unit utama: Sekretariat, Penanaman Modal, PTSP.</p>
         </div>
-        {isAdmin && <button className="btn-primary" onClick={startNew}>+ Unit</button>}
+        {isAdmin && <Button onClick={startNew}>+ Unit</Button>}
       </div>
 
       <Modal open={!!editing} onClose={cancel} size="lg"
@@ -70,15 +74,15 @@ export default function BidangPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
               <label className="label">Nama</label>
-              <input className="input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <Input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </div>
             <div>
               <label className="label">Urutan</label>
-              <input className="input" type="number" value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: +e.target.value })} />
+              <Input type="number" value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: +e.target.value })} />
             </div>
             <div className="md:col-span-2">
               <label className="label">Deskripsi</label>
-              <input className="input" value={form.description || ''} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+              <Input value={form.description || ''} onChange={(e) => setForm({ ...form, description: e.target.value })} />
             </div>
             <label className="inline-flex items-center gap-2 text-sm">
               <input type="checkbox" checked={!!form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} /> Aktif
@@ -86,46 +90,46 @@ export default function BidangPage() {
           </div>
           {error && <div className="text-xs text-red-600">{error}</div>}
           <div className="flex justify-end gap-2 pt-1">
-            <button className="btn-ghost" type="button" onClick={cancel}>Batal</button>
-            <button className="btn-primary" type="submit">Simpan</button>
+            <Button variant="outline" type="button" onClick={cancel}>Batal</Button>
+            <Button type="submit">Simpan</Button>
           </div>
         </form>
       </Modal>
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
-        <table className="data-table min-w-[640px]">
-          <thead>
-            <tr>
-              <th>Nama</th>
-              <th>Deskripsi</th>
-              <th>Jenis Layanan</th>
-              <th className="text-center">Aktif</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table className="min-w-[640px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Nama</TableHead>
+              <TableHead>Deskripsi</TableHead>
+              <TableHead>Jenis Layanan</TableHead>
+              <TableHead className="text-center">Aktif</TableHead>
+              <TableHead></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {loading && <TableSkeleton rows={3} cols={5} />}
-            {!loading && items.length === 0 && <tr><td className="text-slate-500 text-center py-8" colSpan={5}>Tidak ada data.</td></tr>}
+            {!loading && items.length === 0 && <TableRow><TableCell className="py-8 text-center text-slate-500" colSpan={5}>Tidak ada data.</TableCell></TableRow>}
             {items.map((it) => (
-              <tr key={it.id}>
-                <td className="font-medium text-slate-800">{it.name}</td>
-                <td className="text-slate-600">{it.description || '-'}</td>
-                <td className="text-slate-600 text-xs">
+              <TableRow key={it.id}>
+                <TableCell className="font-medium text-slate-800">{it.name}</TableCell>
+                <TableCell className="text-slate-600">{it.description || '-'}</TableCell>
+                <TableCell className="text-xs text-slate-600">
                   {(it.jenis_layanans || []).length === 0 ? '-' : `${it.jenis_layanans.length} jenis`}
-                </td>
-                <td className="text-center">{it.is_active ? <span className="pill bg-emerald-100 text-emerald-700">aktif</span> : <span className="pill bg-slate-100 text-slate-500">nonaktif</span>}</td>
-                <td className="text-right whitespace-nowrap">
+                </TableCell>
+                <TableCell className="text-center">{it.is_active ? <Badge variant="success">aktif</Badge> : <Badge variant="secondary">nonaktif</Badge>}</TableCell>
+                <TableCell className="whitespace-nowrap text-right">
                   <Link to={`/bidangs/${it.id}`} className="font-medium text-brand-600 hover:text-brand-700">Kelola →</Link>
                   {isAdmin && <>
                     <button className="ml-3 font-medium text-slate-600 hover:text-slate-800" onClick={() => startEdit(it)}>Edit</button>
                     <button className="ml-3 font-medium text-red-600 hover:text-red-700" onClick={() => remove(it.id)}>Hapus</button>
                   </>}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
         </div>
       </div>
 

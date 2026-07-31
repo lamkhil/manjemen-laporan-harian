@@ -8,6 +8,11 @@ import { confirmDialog } from '../lib/confirm'
 import { TableSkeleton } from '../components/Skeleton'
 import Select from '../components/Select'
 import Modal from '../components/Modal'
+import { Button } from '@/ui/button'
+import { Input } from '@/ui/input'
+import { Badge } from '@/ui/badge'
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/ui/table'
+import { cn } from '@/lib/utils'
 
 const empty = { name: '', nip: '', email: '', password: '', role: 'staff', bidang_id: '', default_sub_bidang_id: '', default_loket_id: '' }
 
@@ -150,21 +155,23 @@ export default function UsersPage() {
           <p className="page-sub mt-0.5">{isAdmin ? 'Kelola akun & peran pegawai.' : 'Tambah/atur pegawai pada unit Anda. Jika NIP sudah terdaftar, unit pegawai akan diperbarui.'}</p>
         </div>
         <div className="flex gap-2 flex-wrap">
-          {isAdmin && <button className="btn-ghost" onClick={downloadTemplate}>📥 Template Excel</button>}
+          {isAdmin && <Button variant="outline" onClick={downloadTemplate}>📥 Template Excel</Button>}
           {isAdmin && (
-            <label className="btn-ghost cursor-pointer">
-              {importing ? 'Mengimport…' : '📤 Import (Excel/CSV)'}
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".xlsx,.xls,.csv,text/csv"
-                className="hidden"
-                onChange={(e) => e.target.files[0] && uploadCsv(e.target.files[0])}
-                disabled={importing}
-              />
-            </label>
+            <Button asChild variant="outline" className="cursor-pointer">
+              <label>
+                {importing ? 'Mengimport…' : '📤 Import (Excel/CSV)'}
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept=".xlsx,.xls,.csv,text/csv"
+                  className="hidden"
+                  onChange={(e) => e.target.files[0] && uploadCsv(e.target.files[0])}
+                  disabled={importing}
+                />
+              </label>
+            </Button>
           )}
-          <button className="btn-primary" onClick={startNew}>+ Pegawai</button>
+          <Button onClick={startNew}>+ Pegawai</Button>
         </div>
       </div>
 
@@ -191,7 +198,7 @@ export default function UsersPage() {
       <div className="card p-3 flex gap-2 items-end">
         <div className="flex-1">
           <label className="label">Cari</label>
-          <input className="input" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="NIP, nama, atau email…" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="NIP, nama, atau email…" />
         </div>
       </div>
 
@@ -201,19 +208,19 @@ export default function UsersPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
               <label className="label">NIP / NIK</label>
-              <input className="input" required value={form.nip} onChange={(e) => setForm({ ...form, nip: e.target.value })} />
+              <Input required value={form.nip} onChange={(e) => setForm({ ...form, nip: e.target.value })} />
             </div>
             <div>
               <label className="label">Nama</label>
-              <input className="input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <Input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </div>
             <div>
               <label className="label">Email (opsional)</label>
-              <input className="input" type="email" value={form.email || ''} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+              <Input type="email" value={form.email || ''} onChange={(e) => setForm({ ...form, email: e.target.value })} />
             </div>
             <div>
               <label className="label">Password {editing !== 'new' && <span className="text-slate-400">(kosongkan untuk tidak ubah)</span>}</label>
-              <input className="input" type="password" required={editing === 'new'} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+              <Input type="password" required={editing === 'new'} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
             </div>
             {isAdmin && (
               <div>
@@ -235,7 +242,7 @@ export default function UsersPage() {
             ) : (
               <div>
                 <label className="label">Unit</label>
-                <input className="input bg-slate-50" disabled value={bidangs.find(b => b.id === +lockedBidang)?.name || '—'} />
+                <Input className="bg-slate-50" disabled value={bidangs.find(b => b.id === +lockedBidang)?.name || '—'} />
               </div>
             )}
             <div>
@@ -254,48 +261,48 @@ export default function UsersPage() {
           </div>
           {error && <div className="text-xs text-red-600">{error}</div>}
           <div className="flex justify-end gap-2 pt-1">
-            <button className="btn-ghost" type="button" onClick={cancel}>Batal</button>
-            <button className="btn-primary" type="submit">Simpan</button>
+            <Button variant="outline" type="button" onClick={cancel}>Batal</Button>
+            <Button type="submit">Simpan</Button>
           </div>
         </form>
       </Modal>
 
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm min-w-[880px]">
-          <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wide">
-            <tr>
-              <th className="text-left font-medium px-4 py-3">NIP / NIK</th>
-              <th className="text-left font-medium px-4 py-3">Nama</th>
-              <th className="text-left font-medium px-4 py-3">Role</th>
-              <th className="text-left font-medium px-4 py-3">Sub Bidang / Loket</th>
-              <th className="px-4 py-3 w-28"></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
+        <Table className="min-w-[880px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead>NIP / NIK</TableHead>
+              <TableHead>Nama</TableHead>
+              <TableHead>Role</TableHead>
+              <TableHead>Sub Bidang / Loket</TableHead>
+              <TableHead className="w-28"></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {loading && <TableSkeleton rows={5} cols={5} />}
-            {!loading && items.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-500">Tidak ada data.</td></tr>}
+            {!loading && items.length === 0 && <TableRow><TableCell colSpan={5} className="py-8 text-center text-slate-500">Tidak ada data.</TableCell></TableRow>}
             {items.map((u) => (
-              <tr key={u.id} className="align-middle hover:bg-slate-50/70">
-                <td className="px-4 py-3 align-middle">
+              <TableRow key={u.id}>
+                <TableCell>
                   <div className="font-mono text-xs text-slate-600">{u.nip || '-'}</div>
                   {u.email && <div className="text-xs text-slate-400">{u.email}</div>}
-                </td>
-                <td className="px-4 py-3 align-middle font-medium text-slate-800">{u.name}</td>
-                <td className="px-4 py-3 align-middle">
-                  <span className={`pill whitespace-nowrap ${ROLE_BADGE[u.role] || ROLE_BADGE.staff}`}>{roleLabel(u.role)}</span>
-                </td>
-                <td className="px-4 py-3 align-middle text-slate-600 text-xs">
+                </TableCell>
+                <TableCell className="font-medium text-slate-800">{u.name}</TableCell>
+                <TableCell>
+                  <Badge className={cn('whitespace-nowrap', ROLE_BADGE[u.role] || ROLE_BADGE.staff)}>{roleLabel(u.role)}</Badge>
+                </TableCell>
+                <TableCell className="text-xs text-slate-600">
                   <div>{u.default_sub_bidang?.name || '-'}</div>
                   {u.default_loket?.name && <div className="text-slate-400">{u.default_loket.name}</div>}
-                </td>
-                <td className="px-4 py-3 align-middle text-right whitespace-nowrap">
+                </TableCell>
+                <TableCell className="whitespace-nowrap text-right">
                   <button className="font-medium text-brand-600 hover:text-brand-700" onClick={() => startEdit(u)}>Edit</button>
                   {isAdmin && u.id !== me.id && <button className="ml-3 font-medium text-red-600 hover:text-red-700" onClick={() => remove(u.id)}>Hapus</button>}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </div>
   )

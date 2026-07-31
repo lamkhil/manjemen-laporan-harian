@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { getStoredUser, roleLabel, updateProfile } from '../api/auth'
 import { notify } from '../lib/toast'
+import { Button } from '@/ui/button'
+import { Input } from '@/ui/input'
 
 export default function ProfilePage() {
   const [me, setMe] = useState(getStoredUser())
@@ -84,16 +86,16 @@ export default function ProfilePage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="label">Nama</label>
-            <input className="input" required value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} />
+            <Input required value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} />
           </div>
           <div>
             <label className="label">Email <span className="text-slate-400 font-normal">(opsional)</span></label>
-            <input className="input" type="email" value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} />
+            <Input type="email" value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} />
           </div>
         </div>
         {profileErr && <div className="text-xs text-red-600">{profileErr}</div>}
         <div className="flex justify-end">
-          <button className="btn-primary" disabled={savingProfile}>{savingProfile ? 'Menyimpan…' : 'Simpan'}</button>
+          <Button disabled={savingProfile}>{savingProfile ? 'Menyimpan…' : 'Simpan'}</Button>
         </div>
       </form>
 
@@ -103,24 +105,24 @@ export default function ProfilePage() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label className="label">Password Saat Ini</label>
-            <input className="input" type="password" required autoComplete="current-password"
+            <Input type="password" required autoComplete="current-password"
               value={pwd.current_password} onChange={(e) => setPwd({ ...pwd, current_password: e.target.value })} />
           </div>
           <div>
             <label className="label">Password Baru</label>
-            <input className="input" type="password" required minLength={6} autoComplete="new-password"
+            <Input type="password" required minLength={6} autoComplete="new-password"
               value={pwd.password} onChange={(e) => setPwd({ ...pwd, password: e.target.value })} />
           </div>
           <div>
             <label className="label">Konfirmasi Password</label>
-            <input className="input" type="password" required minLength={6} autoComplete="new-password"
+            <Input type="password" required minLength={6} autoComplete="new-password"
               value={pwd.password_confirmation} onChange={(e) => setPwd({ ...pwd, password_confirmation: e.target.value })} />
           </div>
         </div>
         <p className="text-[11px] text-slate-400">Minimal 6 karakter.</p>
         {pwdErr && <div className="text-xs text-red-600">{pwdErr}</div>}
         <div className="flex justify-end">
-          <button className="btn-primary" disabled={savingPwd}>{savingPwd ? 'Menyimpan…' : 'Ubah Password'}</button>
+          <Button disabled={savingPwd}>{savingPwd ? 'Menyimpan…' : 'Ubah Password'}</Button>
         </div>
       </form>
     </div>

@@ -10,6 +10,8 @@ import PeriodFilter from '../components/PeriodFilter'
 import GratifikasiForm from '../components/GratifikasiForm'
 import { Button } from '@/ui/button'
 import { Input } from '@/ui/input'
+import { Badge } from '@/ui/badge'
+import { Table, TableHeader, TableBody, TableFooter, TableRow, TableHead, TableCell } from '@/ui/table'
 import { fetchSurveys, deleteSurvey, fetchSurveyRekap, LAINNYA } from '../api/gratifikasi'
 
 const nf = (v) => Number(v || 0).toLocaleString('id-ID')
@@ -48,24 +50,24 @@ function CountTable({ title, label, rows }) {
         <div className="p-4 text-center text-sm text-slate-400">Tidak ada data.</div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-slate-600 text-xs">
-              <tr><th className="p-2 text-left">{label}</th><th className="p-2 text-right w-24">Jumlah</th></tr>
-            </thead>
-            <tbody>
+          <Table>
+            <TableHeader>
+              <TableRow><TableHead>{label}</TableHead><TableHead className="w-24 text-right">Jumlah</TableHead></TableRow>
+            </TableHeader>
+            <TableBody>
               {list.map((r, i) => (
-                <tr key={i} className="border-t border-slate-100">
-                  <td className="p-2 text-slate-700">{r.name || '—'}</td>
-                  <td className="p-2 text-right font-medium tabular-nums">{nf(r.total)}</td>
-                </tr>
+                <TableRow key={i}>
+                  <TableCell className="py-2 text-slate-700">{r.name || '—'}</TableCell>
+                  <TableCell className="py-2 text-right font-medium tabular-nums">{nf(r.total)}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-            <tfoot>
-              <tr className="border-t-2 border-slate-200 bg-slate-50 font-semibold">
-                <td className="p-2">Total</td><td className="p-2 text-right tabular-nums">{nf(total)}</td>
-              </tr>
-            </tfoot>
-          </table>
+            </TableBody>
+            <TableFooter>
+              <TableRow>
+                <TableCell className="py-2">Total</TableCell><TableCell className="py-2 text-right tabular-nums">{nf(total)}</TableCell>
+              </TableRow>
+            </TableFooter>
+          </Table>
         </div>
       )}
     </div>
@@ -197,55 +199,55 @@ function RiwayatTab({ me, isAdmin }) {
       </Modal>
 
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm min-w-[820px]">
-          <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wide">
-            <tr>
-              <th className="text-left font-medium px-4 py-3">Tanggal</th>
-              {showPegawai && <th className="text-left font-medium px-4 py-3">Pegawai</th>}
-              <th className="text-left font-medium px-4 py-3">Status</th>
-              <th className="text-left font-medium px-4 py-3">Jenis</th>
-              <th className="text-left font-medium px-4 py-3">Nilai</th>
-              <th className="text-left font-medium px-4 py-3">Pelaporan</th>
-              <th className="px-4 py-3 w-24"></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
+        <Table className="min-w-[820px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Tanggal</TableHead>
+              {showPegawai && <TableHead>Pegawai</TableHead>}
+              <TableHead>Status</TableHead>
+              <TableHead>Jenis</TableHead>
+              <TableHead>Nilai</TableHead>
+              <TableHead>Pelaporan</TableHead>
+              <TableHead className="w-24"></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {loading && <TableSkeleton rows={5} cols={cols} />}
-            {!loading && items.length === 0 && <tr><td colSpan={cols} className="px-4 py-8 text-center text-slate-500">Belum ada survei.</td></tr>}
+            {!loading && items.length === 0 && <TableRow><TableCell colSpan={cols} className="py-8 text-center text-slate-500">Belum ada survei.</TableCell></TableRow>}
             {items.map((s) => (
-              <tr key={s.id} className="align-middle hover:bg-slate-50/70">
-                <td className="px-4 py-3 align-middle whitespace-nowrap text-slate-700">{fmtDate(s.survey_date)}</td>
+              <TableRow key={s.id}>
+                <TableCell className="whitespace-nowrap text-slate-700">{fmtDate(s.survey_date)}</TableCell>
                 {showPegawai && (
-                  <td className="px-4 py-3 align-middle">
+                  <TableCell>
                     <div className="font-medium text-slate-800">{s.user?.name || '-'}</div>
                     <div className="text-xs text-slate-400">{s.sub_bidang?.name || s.bidang?.name || '-'}</div>
-                  </td>
+                  </TableCell>
                 )}
-                <td className="px-4 py-3 align-middle">
+                <TableCell>
                   {s.ada_gratifikasi
-                    ? <span className="pill bg-amber-100 text-amber-700 whitespace-nowrap">Ada gratifikasi</span>
-                    : <span className="pill bg-emerald-100 text-emerald-700 whitespace-nowrap">Tidak ada</span>}
-                </td>
-                <td className="px-4 py-3 align-middle text-slate-600">{bentukLabel(s)}</td>
-                <td className="px-4 py-3 align-middle text-slate-600">{s.ada_gratifikasi ? (s.nilai_perkiraan || '-') : <span className="text-slate-300">—</span>}</td>
-                <td className="px-4 py-3 align-middle">
+                    ? <Badge variant="warning" className="whitespace-nowrap">Ada gratifikasi</Badge>
+                    : <Badge variant="success" className="whitespace-nowrap">Tidak ada</Badge>}
+                </TableCell>
+                <TableCell className="text-slate-600">{bentukLabel(s)}</TableCell>
+                <TableCell className="text-slate-600">{s.ada_gratifikasi ? (s.nilai_perkiraan || '-') : <span className="text-slate-300">—</span>}</TableCell>
+                <TableCell>
                   {!s.ada_gratifikasi ? <span className="text-slate-300">—</span>
                     : s.sudah_dilaporkan
-                      ? <span className="pill bg-emerald-100 text-emerald-700 whitespace-nowrap">Dilaporkan</span>
-                      : <span className="pill bg-red-100 text-red-700 whitespace-nowrap">Belum</span>}
-                </td>
-                <td className="px-4 py-3 align-middle text-right whitespace-nowrap">
+                      ? <Badge variant="success" className="whitespace-nowrap">Dilaporkan</Badge>
+                      : <Badge variant="destructive" className="whitespace-nowrap">Belum</Badge>}
+                </TableCell>
+                <TableCell className="whitespace-nowrap text-right">
                   {canManage(s) && (
                     <>
                       <button className="font-medium text-brand-600 hover:text-brand-700" onClick={() => setEditing(s)}>Edit</button>
                       <button className="ml-3 font-medium text-red-600 hover:text-red-700" onClick={() => remove(s)}>Hapus</button>
                     </>
                   )}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </div>
   )

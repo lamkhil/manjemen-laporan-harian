@@ -11,6 +11,8 @@ import Select from '../components/Select'
 import CheckList from '../components/CheckList'
 import { Button } from '@/ui/button'
 import { Input } from '@/ui/input'
+import { Badge } from '@/ui/badge'
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/ui/table'
 import { catLevelBadge } from './BidangDetailPage'
 
 const empty = {
@@ -181,29 +183,29 @@ export default function JenisLayananPage() {
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="data-table min-w-[720px]">
-            <thead>
-              <tr><th>Nama</th><th>Tingkat Tampil</th><th>Kategori</th><th className="text-center">Aktif</th><th></th></tr>
-            </thead>
-            <tbody>
+          <Table className="min-w-[720px]">
+            <TableHeader>
+              <TableRow><TableHead>Nama</TableHead><TableHead>Tingkat Tampil</TableHead><TableHead>Kategori</TableHead><TableHead className="text-center">Aktif</TableHead><TableHead></TableHead></TableRow>
+            </TableHeader>
+            <TableBody>
               {loading && <TableSkeleton rows={5} cols={5} />}
-              {!loading && filtered.length === 0 && <tr><td className="text-slate-500 text-center py-8" colSpan={5}>Tidak ada data.</td></tr>}
+              {!loading && filtered.length === 0 && <TableRow><TableCell className="py-8 text-center text-slate-500" colSpan={5}>Tidak ada data.</TableCell></TableRow>}
               {filtered.map((c) => (
-                <tr key={c.id}>
-                  <td className="font-medium text-slate-800">{c.parent ? <span className="text-slate-400">{c.parent.name} › </span> : null}{c.name}</td>
-                  <td>{catLevelBadge(c)}</td>
-                  <td className="text-xs">{c.category ? <span className="pill" style={{ background: (c.category.color || '#e2e8f0') + '22', color: c.category.color || '#475569' }}>{c.category.name}</span> : <span className="text-slate-300">—</span>}</td>
-                  <td className="text-center">{c.is_active ? <span className="pill bg-emerald-100 text-emerald-700">aktif</span> : <span className="pill bg-slate-100 text-slate-500">nonaktif</span>}</td>
-                  <td className="text-right whitespace-nowrap">
+                <TableRow key={c.id}>
+                  <TableCell className="font-medium text-slate-800">{c.parent ? <span className="text-slate-400">{c.parent.name} › </span> : null}{c.name}</TableCell>
+                  <TableCell>{catLevelBadge(c)}</TableCell>
+                  <TableCell className="text-xs">{c.category ? <span className="pill" style={{ background: (c.category.color || '#e2e8f0') + '22', color: c.category.color || '#475569' }}>{c.category.name}</span> : <span className="text-slate-300">—</span>}</TableCell>
+                  <TableCell className="text-center">{c.is_active ? <Badge variant="success">aktif</Badge> : <Badge variant="secondary">nonaktif</Badge>}</TableCell>
+                  <TableCell className="whitespace-nowrap text-right">
                     {isAdmin && <>
                       <button className="font-medium text-brand-600 hover:text-brand-700" onClick={() => startEdit(c)}>Edit</button>
                       <button className="ml-3 font-medium text-red-600 hover:text-red-700" onClick={() => remove(c.id)}>Hapus</button>
                     </>}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       </div>
     </div>
