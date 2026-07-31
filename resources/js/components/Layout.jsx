@@ -101,39 +101,41 @@ export default function Layout() {
     navigate('/login', { replace: true })
   }
 
+  // Panji Merdeka: sidebar marun. Aktif = pelat emas kecil di kiri + sorot putih;
+  // nonaktif = teks krem, hover sorot putih tipis.
   const navCls = ({ isActive }) =>
     `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
       isActive
-        ? 'bg-merah-emas text-white shadow-sm ring-1 ring-inset ring-gold-400/50'
-        : 'text-slate-600 hover:bg-accent hover:text-accent-foreground'
+        ? 'bg-white/[0.13] text-white shadow-[inset_3px_0_0_0_#e0a526]'
+        : 'text-[#f1ddc4]/80 hover:bg-white/10 hover:text-white'
     }`
 
   const initials = (user?.name || '?').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()
 
   const Brand = (
     <div className="flex items-center gap-3">
-      <div className="grid place-items-center w-10 h-10 rounded-xl bg-white ring-1 ring-slate-200 shadow-sm p-1">
+      <div className="grid place-items-center w-10 h-10 rounded-xl bg-white ring-1 ring-gold-400/40 shadow-sm p-1">
         <img src="/logo.png" alt="Logo" className="w-full h-full object-contain" />
       </div>
       <div>
-        <div className="font-bold text-slate-800 leading-none">LaporCak</div>
-        <div className="text-xs text-slate-500 mt-0.5">DPMPTSP Surabaya</div>
+        <div className="font-extrabold text-white leading-none tracking-tight">LaporCak</div>
+        <div className="text-[11px] text-gold-200/80 mt-0.5">DPMPTSP Surabaya</div>
       </div>
     </div>
   )
 
   const SidebarBody = (
     <>
-      <div className="px-4 py-4 border-b border-slate-200 space-y-3">
+      <div className="px-4 py-4 border-b border-white/10 space-y-3">
         {Brand}
-        {/* Penanda HUT RI ke-81 — chip emas Garuda. */}
-        <div className="flex items-center gap-2 rounded-lg border border-gold-500/60 bg-gold-50 px-2.5 py-1.5">
-          <svg className="w-4 h-4 shrink-0 text-gold-600" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        {/* Penanda HUT RI ke-81 — pelat emas Garuda di panji marun. */}
+        <div className="flex items-center gap-2 rounded-lg border border-gold-400/40 bg-white/[0.06] px-2.5 py-1.5">
+          <svg className="w-4 h-4 shrink-0 text-gold-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M12 2l2.4 5 5.6.8-4 4 .9 5.5L12 19.8 7.1 22.3 8 16.8l-4-4 5.6-.8z" />
           </svg>
-          <span className="text-[11px] font-bold leading-tight text-gold-900">
+          <span className="text-[11px] font-bold leading-tight text-gold-100">
             Dirgahayu RI ke-81
-            <span className="block font-medium text-gold-700">17 Agustus 2026</span>
+            <span className="block font-medium text-gold-300/80">17 Agustus 2026</span>
           </span>
         </div>
       </div>
@@ -141,7 +143,7 @@ export default function Layout() {
         {sections.map((s, i) => (
           (s.show === undefined || s.show) && s.items.length > 0 && (
             <div key={i} className="space-y-1">
-              {s.title && <div className="px-3 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">{s.title}</div>}
+              {s.title && <div className="px-3 pt-1 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-gold-300/70">{s.title}</div>}
               {s.items.map((it) => (
                 <NavLink key={it.to} to={it.to} className={navCls}>
                   <NavIcon d={it.icon} /> {it.label}
@@ -151,32 +153,35 @@ export default function Layout() {
           )
         ))}
       </nav>
-      <div className="p-3 border-t border-slate-200">
+      <div className="p-3 border-t border-white/10">
         <div className="flex items-center gap-3 px-1 py-1">
-          <div className="grid place-items-center w-9 h-9 rounded-full bg-brand-100 text-brand-700 text-xs font-bold">{initials}</div>
+          <div className="grid place-items-center w-9 h-9 rounded-full bg-gold-400/20 text-gold-100 text-xs font-bold ring-1 ring-gold-400/30">{initials}</div>
           <div className="min-w-0">
-            <div className="text-sm font-medium text-slate-800 truncate">{user?.name}</div>
-            <div className="text-xs text-slate-400 truncate">{roleLabel(user?.role)}</div>
+            <div className="text-sm font-medium text-white truncate">{user?.name}</div>
+            <div className="text-xs text-gold-200/60 truncate">{roleLabel(user?.role)}</div>
           </div>
         </div>
       </div>
     </>
   )
 
+  // Panel upacara: marun pekat + motif kawung emas samar + tepi kanan emas tipis.
+  const sidebarSkin = 'bg-[#6e1023] batik-kawung border-r border-gold-500/25'
+
   return (
-    <div className="min-h-screen flex flex-col bg-slate-100">
+    <div className="min-h-screen flex flex-col bg-[#f4efe4]">
       {/* Pita HUT RI ke-81 — gradasi merah → oranye → emas Garuda, sepanjang layar. */}
       <div className="h-2 w-full bg-merah-emas" />
 
       <div className="flex flex-1 min-h-0">
-      {/* Desktop sidebar */}
-      <aside className="w-64 bg-white border-r border-slate-200 hidden md:flex md:flex-col md:sticky md:top-0 md:h-[calc(100vh-8px)]">
+      {/* Desktop sidebar — panji upacara marun */}
+      <aside className={`w-64 ${sidebarSkin} hidden md:flex md:flex-col md:sticky md:top-0 md:h-[calc(100vh-8px)]`}>
         {SidebarBody}
       </aside>
 
       {/* Mobile drawer */}
       {drawerOpen && <div className="fixed inset-0 bg-black/40 z-40 md:hidden animate-overlay-in" onClick={() => setDrawerOpen(false)} aria-hidden="true" />}
-      <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200 flex flex-col transform transition-transform duration-200 md:hidden ${drawerOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+      <aside className={`fixed inset-y-0 left-0 z-50 w-64 ${sidebarSkin} flex flex-col transform transition-transform duration-200 md:hidden ${drawerOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         {SidebarBody}
       </aside>
 
