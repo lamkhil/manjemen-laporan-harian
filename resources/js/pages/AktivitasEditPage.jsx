@@ -6,6 +6,9 @@ import { notify } from '../lib/toast'
 import { confirmDialog } from '../lib/confirm'
 import Skeleton from '../components/Skeleton'
 import Select from '../components/Select'
+import { Button } from '@/ui/button'
+import { Input } from '@/ui/input'
+import { Textarea } from '@/ui/textarea'
 
 function emptyForm(me) {
   return {

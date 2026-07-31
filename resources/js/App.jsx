@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import Layout from './components/Layout'
+import ErrorBoundary from './components/ErrorBoundary'
 import { Toaster } from '@/ui/sonner'
 import { getToken, getStoredUser, isAdmin, canManageMaster } from './api/auth'
 
@@ -59,6 +60,7 @@ function ManageRoute({ children }) {
 export default function App() {
   return (
     <>
+      <ErrorBoundary>
       <Suspense fallback={<PageLoader />}>
       <Routes>
       <Route path="/login" element={<LoginPage />} />
@@ -94,6 +96,7 @@ export default function App() {
       <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Suspense>
+      </ErrorBoundary>
       <Toaster />
     </>
   )
