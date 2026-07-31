@@ -395,11 +395,11 @@ export default function AktivitasEditPage() {
           </div>
           <div>
             <label className="label">Tanggal<Req /></label>
-            <input type="date" className="input" required value={form.report_date} onChange={(e) => setForm({ ...form, report_date: e.target.value })} />
+            <Input type="date" required value={form.report_date} onChange={(e) => setForm({ ...form, report_date: e.target.value })} />
           </div>
           <div>
             <label className="label">Waktu<Opt /></label>
-            <input type="time" className="input" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} />
+            <Input type="time" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} />
           </div>
           <div>
             <label className="label">Petugas Pelayanan<Opt /></label>
@@ -410,7 +410,7 @@ export default function AktivitasEditPage() {
           {isViolation && (
             <div>
               <label className="label">Jumlah Pelanggaran<Opt /></label>
-              <input type="number" min="0" className="input" value={form.violations_count} onChange={(e) => setForm({ ...form, violations_count: Math.max(0, +e.target.value || 0) })} />
+              <Input type="number" min="0" value={form.violations_count} onChange={(e) => setForm({ ...form, violations_count: Math.max(0, +e.target.value || 0) })} />
             </div>
           )}
 
@@ -428,7 +428,7 @@ export default function AktivitasEditPage() {
               </div>
               <div>
                 <label className="label">Jumlah Pemohon<Opt /></label>
-                <input type="number" min="1" className="input" value={form.jumlah}
+                <Input type="number" min="1" value={form.jumlah}
                   onChange={(e) => setForm({ ...form, jumlah: Math.max(1, +e.target.value || 1) })} />
               </div>
             </>
@@ -446,22 +446,22 @@ export default function AktivitasEditPage() {
               </div>
               <div>
                 <label className="label">Berkas Masuk<Opt /></label>
-                <input type="number" min="0" className="input" value={form.berkas_masuk}
+                <Input type="number" min="0" value={form.berkas_masuk}
                   onChange={(e) => setForm({ ...form, berkas_masuk: e.target.value })} placeholder="0" />
               </div>
               <div>
                 <label className="label">Perlu Perbaikan<Opt /></label>
-                <input type="number" min="0" className="input" value={form.perlu_perbaikan}
+                <Input type="number" min="0" value={form.perlu_perbaikan}
                   onChange={(e) => setForm({ ...form, perlu_perbaikan: e.target.value })} placeholder="0" />
               </div>
               <div>
                 <label className="label">Proses (Verifikasi Teknis)<Opt /></label>
-                <input type="number" min="0" className="input" value={form.proses}
+                <Input type="number" min="0" value={form.proses}
                   onChange={(e) => setForm({ ...form, proses: e.target.value })} placeholder="0" />
               </div>
               <div>
                 <label className="label">Perizinan Selesai<Opt /></label>
-                <input type="number" min="0" className="input" value={form.selesai}
+                <Input type="number" min="0" value={form.selesai}
                   onChange={(e) => setForm({ ...form, selesai: e.target.value })} placeholder="0" />
               </div>
             </>
@@ -490,24 +490,24 @@ export default function AktivitasEditPage() {
               ) : (
                 <div>
                   <label className="label">Detail Lokasi<Opt /></label>
-                  <input className="input" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="cth. Meeting Hall Siola R.203" />
+                  <Input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="cth. Meeting Hall Siola R.203" />
                 </div>
               )}
               <div>
                 <label className="label">Keperluan<Opt /></label>
-                <input className="input" value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} placeholder="cth. PERIZINAN" />
+                <Input value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} placeholder="cth. PERIZINAN" />
               </div>
               <div>
                 <label className="label">NIB / No Online / SK<Opt /></label>
-                <input className="input" value={form.nib} onChange={(e) => setForm({ ...form, nib: e.target.value })} />
+                <Input value={form.nib} onChange={(e) => setForm({ ...form, nib: e.target.value })} />
               </div>
               <div>
                 <label className="label">Nama Pemohon<Opt /></label>
-                <input className="input" value={form.applicant_name} onChange={(e) => setForm({ ...form, applicant_name: e.target.value })} />
+                <Input value={form.applicant_name} onChange={(e) => setForm({ ...form, applicant_name: e.target.value })} />
               </div>
               <div>
                 <label className="label">Jumlah Pemohon<Opt /></label>
-                <input type="number" min="1" className="input" value={form.jumlah}
+                <Input type="number" min="1" value={form.jumlah}
                   onChange={(e) => setForm({ ...form, jumlah: Math.max(1, +e.target.value || 1) })} />
               </div>
               <div>
@@ -518,22 +518,22 @@ export default function AktivitasEditPage() {
               </div>
               <div>
                 <label className="label">Perusahaan<Opt /></label>
-                <input className="input" value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} />
+                <Input value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} />
               </div>
               <div>
                 <label className="label">No. Telp / WhatsApp<Opt /></label>
-                <input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
               </div>
               <div>
                 <label className="label">Email<Opt /></label>
-                <input className="input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
               </div>
             </>
           ) : (
             <>
               <div>
                 <label className="label">Lokasi (teks)<Opt /></label>
-                <input className="input" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="cth. alamat / titik lokasi" />
+                <Input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="cth. alamat / titik lokasi" />
               </div>
             </>
           )}
@@ -544,32 +544,32 @@ export default function AktivitasEditPage() {
           <div className="space-y-2">
             <div>
               <label className="label">Alamat Perusahaan<Opt /></label>
-              <textarea className="input" rows={2} value={form.company_address} onChange={(e) => setForm({ ...form, company_address: e.target.value })} />
+              <Textarea rows={2} value={form.company_address} onChange={(e) => setForm({ ...form, company_address: e.target.value })} />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
                 <label className="label">Pertanyaan / Aduan<Opt /></label>
-                <textarea className="input" rows={3} value={form.complaint} onChange={(e) => setForm({ ...form, complaint: e.target.value })} />
+                <Textarea rows={3} value={form.complaint} onChange={(e) => setForm({ ...form, complaint: e.target.value })} />
               </div>
               <div>
                 <label className="label">Solusi<Opt /></label>
-                <textarea className="input" rows={3} value={form.solution} onChange={(e) => setForm({ ...form, solution: e.target.value })} />
+                <Textarea rows={3} value={form.solution} onChange={(e) => setForm({ ...form, solution: e.target.value })} />
               </div>
             </div>
           </div>
         ) : (
           <div>
             <label className="label">Catatan<Opt /></label>
-            <textarea className="input" rows={5} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Tulis uraian kegiatan… (mendukung teks panjang)" />
+            <Textarea rows={5} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Tulis uraian kegiatan… (mendukung teks panjang)" />
           </div>
         )}
 
         {error && <div className="text-xs text-red-600">{error}</div>}
         <div className="flex flex-wrap gap-2">
-          <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan'}</button>
-          <button type="button" className="btn-ghost border border-brand-300 text-brand-700" disabled={saving}
-            onClick={(e) => save(e, { again: true })}>Simpan &amp; buat lainnya</button>
-          <Link to="/aktivitas" className="btn-ghost">Batal</Link>
+          <Button type="submit" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan'}</Button>
+          <Button type="button" variant="outline" className="border-brand-300 text-brand-700" disabled={saving}
+            onClick={(e) => save(e, { again: true })}>Simpan &amp; buat lainnya</Button>
+          <Button asChild variant="outline"><Link to="/aktivitas">Batal</Link></Button>
         </div>
       </form>
 
@@ -629,11 +629,11 @@ export default function AktivitasEditPage() {
           <div className="border-t border-slate-100 pt-3">
             <div className="text-sm text-slate-600 mb-2">Tambah Link (mis. Google Drive)</div>
             <div className="flex flex-col sm:flex-row gap-2">
-              <input className="input sm:flex-1" type="url" value={linkUrl} placeholder="https://drive.google.com/…"
+              <Input className="sm:flex-1" type="url" value={linkUrl} placeholder="https://drive.google.com/…"
                 onChange={(e) => setLinkUrl(e.target.value)} />
-              <input className="input sm:w-48" value={linkName} placeholder="Nama (opsional)"
+              <Input className="sm:w-48" value={linkName} placeholder="Nama (opsional)"
                 onChange={(e) => setLinkName(e.target.value)} />
-              <button type="button" className="btn-ghost" onClick={addPendingLink} disabled={!linkUrl.trim()}>+ Link</button>
+              <Button type="button" variant="outline" onClick={addPendingLink} disabled={!linkUrl.trim()}>+ Link</Button>
             </div>
           </div>
         </div>

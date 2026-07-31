@@ -5,6 +5,8 @@ import { getStoredUser, isAdmin, canManageMaster, catScopeLock } from '../api/au
 import { useCachedData } from '../lib/useCachedData'
 import RelationManager, { pillAktif } from '../components/RelationManager'
 import { DetailSkeleton } from '../components/Skeleton'
+import { Badge } from '@/ui/badge'
+import { cn } from '@/lib/utils'
 
 function catPill(row) {
   return row.category
@@ -22,9 +24,9 @@ export function catName(r) {
 }
 
 export function levelBadge(r) {
-  if (r.sub_bidang_id) return <span className="pill bg-violet-100 text-violet-700">{r.sub_bidang?.name || 'Sub-Bidang'}</span>
-  if (r.bidang_id) return <span className="pill bg-blue-100 text-blue-700">{r.bidang?.name || 'Bidang'}</span>
-  return <span className="pill bg-slate-100 text-slate-500">Global</span>
+  if (r.sub_bidang_id) return <Badge className="bg-violet-100 text-violet-700">{r.sub_bidang?.name || 'Sub-Bidang'}</Badge>
+  if (r.bidang_id) return <Badge className="bg-blue-100 text-blue-700">{r.bidang?.name || 'Bidang'}</Badge>
+  return <Badge variant="secondary">Global</Badge>
 }
 
 // Urut dari cakupan terkecil (Sub-Bidang) → Bidang → Global; dalam tiap level pakai sort_order.
@@ -47,14 +49,14 @@ export const catScopeLevel = (r) => r.scope_level || 'global'
 
 export function catLevelBadge(r) {
   const lvl = catScopeLevel(r)
-  if (lvl === 'inherit') return <span className="pill bg-amber-100 text-amber-700">Ikut kategori</span>
+  if (lvl === 'inherit') return <Badge variant="warning">Ikut kategori</Badge>
   if (lvl === 'sub_bidang') {
-    return <span className="pill bg-violet-100 text-violet-700">{(r.sub_bidangs || []).map((s) => s.name).join(', ') || 'Sub-Bidang'}</span>
+    return <Badge className="bg-violet-100 text-violet-700">{(r.sub_bidangs || []).map((s) => s.name).join(', ') || 'Sub-Bidang'}</Badge>
   }
   if (lvl === 'bidang') {
-    return <span className="pill bg-blue-100 text-blue-700">{(r.bidangs || []).map((b) => b.name).join(', ') || 'Bidang'}</span>
+    return <Badge className="bg-blue-100 text-blue-700">{(r.bidangs || []).map((b) => b.name).join(', ') || 'Bidang'}</Badge>
   }
-  return <span className="pill bg-slate-100 text-slate-500">Global</span>
+  return <Badge variant="secondary">Global</Badge>
 }
 
 const catLevelRank = (r) => { const l = catScopeLevel(r); return l === 'sub_bidang' ? 0 : (l === 'bidang' ? 1 : 2) }
@@ -76,7 +78,7 @@ export function catSifat(r) {
   if (r.is_count_only) tags.push(['Rekap jumlah', 'bg-emerald-100 text-emerald-700'])
   if (r.is_violation) tags.push(['Pelanggaran', 'bg-amber-100 text-amber-700'])
   return tags.length
-    ? <span className="flex flex-wrap gap-1">{tags.map(([t, c], i) => <span key={i} className={`pill ${c}`}>{t}</span>)}</span>
+    ? <span className="flex flex-wrap gap-1">{tags.map(([t, c], i) => <Badge key={i} className={cn(c)}>{t}</Badge>)}</span>
     : <span className="text-slate-300">—</span>
 }
 
