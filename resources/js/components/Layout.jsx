@@ -143,7 +143,7 @@ export default function Layout() {
         {sections.map((s, i) => (
           (s.show === undefined || s.show) && s.items.length > 0 && (
             <div key={i} className="space-y-1">
-              {s.title && <div className="px-3 pt-1 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-gold-300/70">{s.title}</div>}
+              {s.title && <div className="px-3 pt-1 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-gold-300">{s.title}</div>}
               {s.items.map((it) => (
                 <NavLink key={it.to} to={it.to} className={navCls}>
                   <NavIcon d={it.icon} /> {it.label}
@@ -158,7 +158,7 @@ export default function Layout() {
           <div className="grid place-items-center w-9 h-9 rounded-full bg-gold-400/20 text-gold-100 text-xs font-bold ring-1 ring-gold-400/30">{initials}</div>
           <div className="min-w-0">
             <div className="text-sm font-medium text-white truncate">{user?.name}</div>
-            <div className="text-xs text-gold-200/60 truncate">{roleLabel(user?.role)}</div>
+            <div className="text-xs text-gold-200/80 truncate">{roleLabel(user?.role)}</div>
           </div>
         </div>
       </div>
@@ -166,7 +166,9 @@ export default function Layout() {
   )
 
   // Panel upacara: marun pekat + motif kawung emas samar + tepi kanan emas tipis.
-  const sidebarSkin = 'bg-[#6e1023] batik-kawung border-r border-gold-500/25'
+  // text-[#f1ddc4] = warna dasar krem: jaga teks tanpa warna eksplisit tetap terbaca
+  // di atas marun (jangan sampai mewarisi tinta gelap dari body).
+  const sidebarSkin = 'bg-[#6e1023] batik-kawung border-r border-gold-500/25 text-[#f1ddc4]'
 
   return (
     <div className="min-h-screen flex flex-col bg-[#f4efe4]">
