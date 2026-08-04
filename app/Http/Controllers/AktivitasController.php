@@ -8,6 +8,7 @@ use App\Models\ReportItem;
 use App\Models\ReportItemPhoto;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -36,9 +37,9 @@ class AktivitasController extends Controller
         $bidangIds = array_filter((array) $request->input('bidang_id', []));
 
         // Sub-bidang: nilai 'none' berarti "tanpa sub bidang" (sub_bidang_id NULL).
-        $rawSubIds = array_filter((array) $request->input('sub_bidang_id', []), fn ($v) => $v !== '' && $v !== null);
+        $rawSubIds = array_filter((array) $request->input('sub_bidang_id', []), fn($v) => $v !== '' && $v !== null);
         $wantNullSub = in_array('none', array_map('strval', $rawSubIds), true);
-        $subBidangIds = array_values(array_filter($rawSubIds, fn ($v) => is_numeric($v)));
+        $subBidangIds = array_values(array_filter($rawSubIds, fn($v) => is_numeric($v)));
 
         // Visibilitas: daftar Aktivitas ter-scope ke unit/sub-bidang user.
         // Konteks rekap/report (Beranda, Rekap) melewati pembatasan dengan param `all=1`.
@@ -94,9 +95,15 @@ class AktivitasController extends Controller
         $this->authorizeAccess($request, $aktivita);
 
         $aktivita->load([
-            'category', 'subBidang:id,name', 'loket:id,name', 'jenisLayanan:id,name', 'petugas:id,name,nip', 'photos',
+            'category',
+            'subBidang:id,name',
+            'loket:id,name',
+            'jenisLayanan:id,name',
+            'petugas:id,name,nip',
+            'photos',
             'report:id,user_id,bidang_id,report_date,title,status,notes,time_start,time_end,violations_count',
-            'report.user:id,name', 'report.bidang:id,name',
+            'report.user:id,name',
+            'report.bidang:id,name',
         ]);
 
         return response()->json($aktivita);
@@ -175,10 +182,28 @@ class AktivitasController extends Controller
         });
 
         $itemData = collect($data)->only([
-            'category_id', 'time', 'location', 'notes', 'sub_bidang_id', 'loket_id', 'jenis_layanan_id', 'jumlah',
-            'berkas_masuk', 'perlu_perbaikan', 'proses', 'selesai',
-            'nib', 'applicant_name', 'gender', 'company', 'company_address', 'phone', 'email',
-            'purpose', 'complaint', 'solution',
+            'category_id',
+            'time',
+            'location',
+            'notes',
+            'sub_bidang_id',
+            'loket_id',
+            'jenis_layanan_id',
+            'jumlah',
+            'berkas_masuk',
+            'perlu_perbaikan',
+            'proses',
+            'selesai',
+            'nib',
+            'applicant_name',
+            'gender',
+            'company',
+            'company_address',
+            'phone',
+            'email',
+            'purpose',
+            'complaint',
+            'solution',
         ])->toArray();
         $itemData['report_id'] = $report->id;
         // Petugas pelayanan: default ke user login bila tidak dipilih.
@@ -297,10 +322,27 @@ class AktivitasController extends Controller
         }
 
         $patch = collect($data)->only([
-            'petugas_id', 'time', 'location', 'notes', 'sub_bidang_id', 'loket_id', 'jenis_layanan_id',
-            'berkas_masuk', 'perlu_perbaikan', 'proses', 'selesai',
-            'nib', 'applicant_name', 'gender', 'company', 'company_address', 'phone', 'email',
-            'purpose', 'complaint', 'solution',
+            'petugas_id',
+            'time',
+            'location',
+            'notes',
+            'sub_bidang_id',
+            'loket_id',
+            'jenis_layanan_id',
+            'berkas_masuk',
+            'perlu_perbaikan',
+            'proses',
+            'selesai',
+            'nib',
+            'applicant_name',
+            'gender',
+            'company',
+            'company_address',
+            'phone',
+            'email',
+            'purpose',
+            'complaint',
+            'solution',
         ])->toArray();
         if (isset($data['category_id'])) {
             $patch['category_id'] = $data['category_id'];
@@ -321,7 +363,9 @@ class AktivitasController extends Controller
         $this->authorizeAccess($request, $aktivita, write: true);
 
         foreach ($aktivita->photos as $photo) {
-            if ($photo->path) { Storage::disk(ReportItemPhoto::disk())->delete($photo->path); }
+            if ($photo->path) {
+                Storage::disk(ReportItemPhoto::disk())->delete($photo->path);
+            }
         }
 
         $reportId = $aktivita->report_id;
@@ -386,13 +430,15 @@ class AktivitasController extends Controller
         $this->authorizeAccess($request, $aktivita, write: true);
         abort_unless($photo->report_item_id === $aktivita->id, 404);
 
-        if ($photo->path) { Storage::disk(ReportItemPhoto::disk())->delete($photo->path); }
+        if ($photo->path) {
+            Storage::disk(ReportItemPhoto::disk())->delete($photo->path);
+        }
         $photo->delete();
 
         return response()->json(['message' => 'deleted']);
     }
 
-protected function authorizeAccess(Request $request, ReportItem $item, bool $write = false): void
+    protected function authorizeAccess(Request $request, ReportItem $item, bool $write = false): void
     {
         $user = $request->user();
         $item->loadMissing('report:id,user_id,bidang_id');
@@ -434,11 +480,40 @@ protected function authorizeAccess(Request $request, ReportItem $item, bool $wri
         }
 
         $months = [
-            1 => 'JANUARI', 2 => 'FEBRUARI', 3 => 'MARET', 4 => 'APRIL',
-            5 => 'MEI', 6 => 'JUNI', 7 => 'JULI', 8 => 'AGUSTUS',
-            9 => 'SEPTEMBER', 10 => 'OKTOBER', 11 => 'NOVEMBER', 12 => 'DESEMBER',
+            1 => 'JANUARI',
+            2 => 'FEBRUARI',
+            3 => 'MARET',
+            4 => 'APRIL',
+            5 => 'MEI',
+            6 => 'JUNI',
+            7 => 'JULI',
+            8 => 'AGUSTUS',
+            9 => 'SEPTEMBER',
+            10 => 'OKTOBER',
+            11 => 'NOVEMBER',
+            12 => 'DESEMBER',
         ];
 
         return $base . ' ' . $dt->day . ' ' . $months[(int) $dt->month] . ' ' . $dt->year;
+    }
+
+    private const CATEGORY_SLUG = 'pengunjung-online-mpp';
+
+    /** Pemetaan tipe API SSO -> nama jenis layanan tujuan. */
+    private const CHANNELS = [
+        'PROFIL' => 'WEB PROFIL',
+        'VirtualMPP' => 'MPP Virtual',
+    ];
+
+    public function refreshPengunjungOnlineWebsite(): JsonResponse
+    {
+        $result = Artisan::call('sync:website');
+
+
+        return response()->json([
+            'message' => 'Sinkronisasi pengunjung online website berhasil dijalankan.',
+            'output' => Artisan::output(),
+            'exit_code' => $result,
+        ]);
     }
 }

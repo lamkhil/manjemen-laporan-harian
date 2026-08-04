@@ -153,3 +153,6 @@ Route::middleware('auth:sanctum')->group(function () {
         ->except(['show']);
     Route::get('gratifikasi-surveys/{gratifikasi_survey}', [GratifikasiSurveyController::class, 'show']);
 });
+
+
+Route::get('/refresh-pengunjung-online', [AktivitasController::class, 'refreshPengunjungOnlineWebsite']);
