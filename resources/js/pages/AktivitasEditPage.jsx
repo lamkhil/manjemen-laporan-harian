@@ -301,8 +301,12 @@ export default function AktivitasEditPage() {
       if (!payload.time) delete payload.time
       // jumlah hanya relevan untuk count-only & service; selain itu kembali ke 1 (kolom NOT NULL).
       payload.jumlah = keep.has('jumlah') ? Math.max(1, +form.jumlah || 1) : 1
-      // violations_count (level laporan) hanya untuk kategori pelanggaran.
-      payload.violations_count = isViolation ? (+form.violations_count || 0) : 0
+      // violations_count (level laporan) hanya untuk kategori pelanggaran. Kategori lain
+      // TIDAK boleh mengirim field ini: satu report dipakai bersama oleh banyak aktivitas
+      // (user+kategori+tanggal), jadi mengirim 0 akan menghapus angka yang sudah diisi.
+      // Backend memakai array_key_exists ⇒ field yang absen membiarkan nilai lama utuh.
+      if (isViolation) payload.violations_count = +form.violations_count || 0
+      else delete payload.violations_count
 
       let targetId = id
       if (isNew) {

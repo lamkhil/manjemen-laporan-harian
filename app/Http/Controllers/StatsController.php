@@ -37,8 +37,11 @@ class StatsController extends Controller
         // "Total Pemohon" = jumlah seluruh pemohon (entri rekap-cepat dihitung sesuai jumlahnya).
         // Default kolom jumlah=1 ⇒ untuk data lama SUM(jumlah) == count(*).
         $totalItems = (int) (clone $itemsQ)->sum('jumlah');
-        // Pelanggaran tetap dihitung per-baris kejadian (bukan per-pemohon).
-        $totalViolations = (clone $itemsQ)->whereHas('category', fn ($q) => $q->where('is_violation', true))->count();
+        // "Total Pelanggaran" = SUM kolom jumlah pelanggaran yang diisi petugas pada laporan
+        // (reports.violations_count), BUKAN jumlah baris kategori ber-is_violation — satu
+        // kunjungan pengawasan belum tentu menemukan pelanggaran. Definisi ini sengaja
+        // disamakan dengan PDF Rekap (ReportPdfController).
+        $totalViolations = (int) (clone $reportsQ)->sum('violations_count');
 
         $byCategory = (clone $itemsQ)
             ->selectRaw('category_id, SUM(jumlah) as total')
