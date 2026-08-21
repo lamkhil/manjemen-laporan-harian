@@ -59,8 +59,9 @@ class WhatsappController extends Controller
         if ($status === 'WORKING') {
             return response()->json(['ok' => true, 'status' => 'WORKING']);
         }
-        // FAILED perlu stop+start agar QR baru muncul; STOPPED cukup start.
-        $status === 'FAILED' ? $this->wa->restart() : $this->wa->start();
+        // FAILED menyimpan kredensial lama yang ditolak WhatsApp — stop+start
+        // saja tidak pernah memunculkan QR, perlu relink (logout lalu start).
+        $status === 'FAILED' ? $this->wa->relink() : $this->wa->start();
 
         return response()->json(['ok' => true]);
     }
@@ -89,7 +90,7 @@ class WhatsappController extends Controller
         try {
             $status = $this->wa->status()['status'] ?? 'STOPPED';
             if ($status === 'FAILED') {
-                $this->wa->restart();
+                $this->wa->relink();
             } elseif ($status === 'STOPPED') {
                 $this->wa->start();
             }

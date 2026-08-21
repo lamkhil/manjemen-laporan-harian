@@ -167,6 +167,60 @@ class WhatsappService
         $this->http(30)->post("/api/sessions/{$this->session}/logout");
     }
 
+    /**
+     * Siapkan sesi agar QR baru terbit — dipakai saat status FAILED.
+     *
+     * Sesi FAILED tetap menyimpan kredensial perangkat lama. stop+start hanya
+     * mengulang login dengan kredensial yang sama itu, jadi bila WhatsApp sudah
+     * menolaknya sesi langsung FAILED lagi: status tak pernah sampai
+     * SCAN_QR_CODE dan endpoint QR balas 422 setelah menunggu 10 detik.
+     *
+     * Urutannya bertahap agar kredensial tidak dibuang percuma: coba stop+start
+     * dulu (FAILED bisa sekadar gangguan jaringan sesaat), baru logout bila
+     * memang tetap gagal.
+     */
+    public function relink(int $waitSeconds = 20): array
+    {
+        $this->ensure();
+
+        try {
+            $this->restart();
+        } catch (\Throwable) {
+            // abaikan — tetap lanjut ke logout di bawah
+        }
+        $s = $this->waitForScannable(6);
+        if (in_array($s['status'] ?? '', ['SCAN_QR_CODE', 'WORKING'], true)) {
+            return $s;
+        }
+
+        // Masih gagal → kredensial lama ditolak WhatsApp, buang lalu start ulang.
+        try {
+            $this->logout();
+        } catch (\Throwable) {
+            // abaikan bila sesi belum pernah tertaut
+        }
+        $this->start();
+
+        return $this->waitForScannable($waitSeconds);
+    }
+
+    /** Tunggu sampai sesi bisa discan (SCAN_QR_CODE) atau sudah WORKING. */
+    private function waitForScannable(int $seconds): array
+    {
+        $deadline = microtime(true) + $seconds;
+        $s = ['status' => 'STOPPED'];
+
+        do {
+            $s = $this->status();
+            if (in_array($s['status'] ?? '', ['SCAN_QR_CODE', 'WORKING'], true)) {
+                return $s;
+            }
+            usleep(700000);
+        } while (microtime(true) < $deadline);
+
+        return $s;
+    }
+
     /** QR code (PNG biner) untuk di-scan. Null bila status bukan SCAN_QR_CODE. */
     public function qrPng(): ?string
     {
