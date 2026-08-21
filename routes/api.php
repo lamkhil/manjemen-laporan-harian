@@ -13,6 +13,7 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReportPdfController;
 use App\Http\Controllers\StatsController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\TelegramController;
 use App\Http\Controllers\WhatsappController;
 use App\Http\Controllers\WhatsappMessageController;
 use Illuminate\Support\Facades\Route;
@@ -51,6 +52,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('reports-rekap/semua/pdf', [ReportPdfController::class, 'rekapSemuaDownload']);
     Route::get('reports-rekap/semua/preview', [ReportPdfController::class, 'rekapSemuaPreview']);
     Route::post('reports-rekap/telegram', [ReportPdfController::class, 'sendTelegram']);
+
+    // Laporan otomatis ke Telegram — admin only (guard di controller). Jadwalnya
+    // terpisah dari WhatsApp, lihat TelegramService::REPORT_TIME_KEY.
+    Route::prefix('telegram')->group(function () {
+        Route::get('status', [TelegramController::class, 'status']);
+        Route::post('report-schedule', [TelegramController::class, 'setReportSchedule']);
+        Route::post('send-test', [TelegramController::class, 'sendTest']);
+        Route::post('send-report', [TelegramController::class, 'sendReport']);
+    });
 
     // Manajemen & pengiriman WhatsApp (WAHA) — admin only (guard di controller).
     Route::prefix('whatsapp')->group(function () {

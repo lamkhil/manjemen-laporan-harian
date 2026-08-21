@@ -274,7 +274,7 @@ export default function WhatsappPage() {
           {/* Jadwal pengiriman otomatis (jam + hari) */}
           <div className="card p-4 space-y-3">
             <div className="font-semibold text-sm">Jadwal Otomatis</div>
-            <p className="text-xs text-slate-500">Atur jam dan hari pengiriman laporan harian otomatis ke grup tujuan.</p>
+            <p className="text-xs text-slate-500">Atur jam dan hari pengiriman laporan harian otomatis ke grup tujuan WhatsApp. Jadwal Telegram diatur terpisah di menu <b>Telegram</b>.</p>
             <div className="grid sm:grid-cols-2 gap-4">
               <div>
                 <label className="text-xs text-slate-500">Jam (WIB)</label>

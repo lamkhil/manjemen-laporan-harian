@@ -3,7 +3,7 @@ import { NavLink, Outlet, useNavigate, useLocation, Link } from 'react-router-do
 import {
   LayoutDashboard, ClipboardList, ShieldCheck, BarChart3, UserCheck, AppWindow,
   Globe, Briefcase, Building2, ClipboardCheck, Tags, Wrench, MapPin, UsersRound,
-  MessageCircle, BookOpen, Menu, ChevronDown, User, LogOut, Plus,
+  MessageCircle, Send, BookOpen, Menu, ChevronDown, User, LogOut, Plus,
 } from 'lucide-react'
 import { logout, getStoredUser, isAdmin, canManageMaster, roleLabel } from '../api/auth'
 import { ToastHost } from '../lib/toast'
@@ -56,6 +56,7 @@ export default function Layout() {
       items: [
         (admin || canManage) && { to: '/users', label: 'Pegawai', icon: UsersRound },
         admin && { to: '/whatsapp', label: 'WhatsApp', icon: MessageCircle },
+        admin && { to: '/telegram', label: 'Telegram', icon: Send },
       ].filter(Boolean),
     },
     {
