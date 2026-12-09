@@ -63,6 +63,14 @@ return [
         'takon_channel' => env('QONTAK_TAKON_CHANNEL', ''),
     ],
 
+    // API Portal Pegawai Sipeba (menu "Barang Saya"). Dipanggil server-ke-server;
+    // token TIDAK PERNAH dikirim ke browser. Kosongkan untuk menonaktifkan (→ 503).
+    // Kontrak: sipeba/docs/PORTAL-API.md.
+    'sipeba_portal' => [
+        'url' => env('SIPEBA_PORTAL_URL'),
+        'token' => env('SIPEBA_PORTAL_TOKEN'),
+    ],
+
     // Telegram Bot — pengiriman laporan PDF otomatis ke grup.
     'telegram' => [
         'token' => env('TELEGRAM_BOT_TOKEN'),

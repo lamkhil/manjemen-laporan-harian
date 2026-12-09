@@ -51,7 +51,7 @@ api.interceptors.response.use(
       if (location.pathname !== '/login') location.href = '/login'
     } else if (!err?.response) {
       notify('Tidak dapat terhubung ke server.', 'error')
-    } else if (status >= 500) {
+    } else if (status >= 500 && !err?.config?.skipServerErrorToast) {
       notify('Terjadi kesalahan pada server. Coba lagi.', 'error')
     }
     return Promise.reject(err)

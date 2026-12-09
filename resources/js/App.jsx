@@ -30,6 +30,8 @@ const ReleaseNotesPage = lazy(() => import('./pages/ReleaseNotesPage'))
 const ReportPrintPage = lazy(() => import('./pages/ReportPrintPage'))
 const WhatsappPage = lazy(() => import('./pages/WhatsappPage'))
 const TelegramPage = lazy(() => import('./pages/TelegramPage'))
+const BarangSayaPage = lazy(() => import('./pages/BarangSayaPage'))
+const BarangDetailPage = lazy(() => import('./pages/BarangDetailPage'))
 
 function PageLoader() {
   return (
@@ -82,6 +84,8 @@ export default function App() {
         <Route path="/sub-bidangs/:id" element={<ManageRoute><SubBidangDetailPage /></ManageRoute>} />
         <Route path="/aktivitas" element={<AktivitasPage />} />
         <Route path="/gratifikasi" element={<GratifikasiPage />} />
+        <Route path="/barang" element={<BarangSayaPage />} />
+        <Route path="/barang/:id" element={<BarangDetailPage />} />
         <Route path="/rekap" element={<RekapPage />} />
         <Route path="/verifikasi-teknis" element={<VerifikasiTeknisPage />} />
         <Route path="/kehadiran-pemohon" element={<KehadiranPemohonPage />} />

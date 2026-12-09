@@ -3,6 +3,7 @@
 use App\Http\Controllers\AktivitasController;
 use App\Http\Controllers\AktivitasImportExportController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BarangSayaController;
 use App\Http\Controllers\BidangController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\GratifikasiSurveyController;
@@ -162,6 +163,19 @@ Route::middleware('auth:sanctum')->group(function () {
         ->parameters(['gratifikasi-surveys' => 'gratifikasi_survey'])
         ->except(['show']);
     Route::get('gratifikasi-surveys/{gratifikasi_survey}', [GratifikasiSurveyController::class, 'show']);
+
+    // Barang Saya — proksi ke API Portal Pegawai Sipeba (lihat BarangSayaController).
+    Route::prefix('barang')->controller(BarangSayaController::class)->group(function () {
+        Route::get('summary', 'summary');
+        Route::get('locations', 'locations');
+        Route::get('my-items', 'myItems');
+        Route::get('items', 'items');
+        Route::get('items/{id}', 'show')->whereNumber('id');
+        Route::post('items/{id}/claim', 'claim')->whereNumber('id')->middleware('throttle:30,1');
+        Route::post('items/{id}/release', 'release')->whereNumber('id')->middleware('throttle:30,1');
+        Route::get('maintenance-requests', 'requests');
+        Route::post('maintenance-requests', 'storeRequest')->middleware('throttle:20,1');
+    });
 });
 
 
