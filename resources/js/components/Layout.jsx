@@ -3,7 +3,7 @@ import { NavLink, Outlet, useNavigate, useLocation, Link } from 'react-router-do
 import {
   LayoutDashboard, ClipboardList, ShieldCheck, BarChart3, UserCheck, AppWindow,
   Globe, Briefcase, Building2, ClipboardCheck, Tags, Wrench, MapPin, UsersRound,
-  MessageCircle, Send, BookOpen, Menu, ChevronDown, User, LogOut, Plus, Package,
+  MessageCircle, Send, BookOpen, Menu, ChevronDown, User, LogOut, Plus, Package, ShoppingBasket,
 } from 'lucide-react'
 import { logout, getStoredUser, isAdmin, canManageMaster, roleLabel } from '../api/auth'
 import { ToastHost } from '../lib/toast'
@@ -30,7 +30,8 @@ export default function Layout() {
         { to: '/dashboard', label: 'Beranda', icon: LayoutDashboard },
         { to: '/aktivitas', label: 'Aktivitas', icon: ClipboardList },
         { to: '/gratifikasi', label: 'Pengendalian Gratifikasi', icon: ShieldCheck },
-        { to: '/barang', label: 'Barang Saya', icon: Package },
+        { to: '/barang', label: 'Tanggung Jawab Barang', icon: Package },
+        { to: '/minta-barang', label: 'Minta Barang', icon: ShoppingBasket },
         { to: '/rekap', label: 'Rekap (Semua)', icon: BarChart3 },
         { to: '/kehadiran-pemohon', label: 'Kehadiran Pemohon di MPP', icon: UserCheck },
         { to: '/pengunjung-spp', label: 'Pengunjung SPP', icon: AppWindow },

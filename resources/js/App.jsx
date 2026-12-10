@@ -16,6 +16,7 @@ const SubBidangDetailPage = lazy(() => import('./pages/SubBidangDetailPage'))
 const UsersPage = lazy(() => import('./pages/UsersPage'))
 const AktivitasPage = lazy(() => import('./pages/AktivitasPage'))
 const GratifikasiPage = lazy(() => import('./pages/GratifikasiPage'))
+const MintaBarangPage = lazy(() => import('./pages/MintaBarangPage'))
 const RekapPage = lazy(() => import('./pages/RekapPage'))
 const VerifikasiTeknisPage = lazy(() => import('./pages/VerifikasiTeknisPage'))
 const KehadiranPemohonPage = lazy(() => import('./pages/KehadiranPemohonPage'))
@@ -95,6 +96,7 @@ export default function App() {
         <Route path="/penanaman-modal" element={<PenanamanModalPage />} />
         <Route path="/aktivitas/new" element={<AktivitasEditPage />} />
         <Route path="/aktivitas/:id" element={<AktivitasEditPage />} />
+        <Route path="/minta-barang" element={<MintaBarangPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/reports" element={<Navigate to="/aktivitas" replace />} />
         <Route path="/reports/new" element={<Navigate to="/aktivitas/new" replace />} />

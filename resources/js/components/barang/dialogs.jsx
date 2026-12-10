@@ -229,7 +229,7 @@ export function ReleaseDialog({ item, open, onClose, onDone }) {
     setSaving(true); setError('')
     try {
       await barangApi.release(item.id, reason.trim() ? { reason: reason.trim() } : {})
-      notify('Barang tidak lagi tercatat atas nama Anda.')
+      notify('Anda tidak lagi tercatat sebagai penanggung jawab barang ini.')
       onDone?.()
       onClose()
     } catch (err) {
@@ -240,8 +240,8 @@ export function ReleaseDialog({ item, open, onClose, onDone }) {
   }
 
   return (
-    <Modal open={open} onClose={() => !saving && onClose()} size="sm" title="Barang ini bukan lagi milik Anda?"
-      description="Barang akan dilepas dari nama Anda. Riwayatnya tetap tersimpan.">
+    <Modal open={open} onClose={() => !saving && onClose()} size="sm" title="Bukan lagi tanggung jawab Anda?"
+      description="Anda tidak lagi tercatat sebagai penanggung jawab barang ini. Riwayatnya tetap tersimpan.">
       {item && (
         <div className="space-y-4">
           <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-3">
@@ -263,7 +263,7 @@ export function ReleaseDialog({ item, open, onClose, onDone }) {
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button type="button" className="btn-ghost h-12" onClick={onClose} disabled={saving}>Batal</button>
             <button type="button" className="btn-danger h-12 px-6" onClick={submit} disabled={saving}>
-              {saving && <Loader2 className="h-5 w-5 animate-spin" />} Ya, bukan lagi saya
+              {saving && <Loader2 className="h-5 w-5 animate-spin" />} Ya, lepaskan
             </button>
           </div>
         </div>
@@ -278,15 +278,15 @@ export function ReleaseDialog({ item, open, onClose, onDone }) {
 
 function HolderLine({ item }) {
   if (item.is_mine) {
-    return <div className="flex items-center gap-1.5 text-sm font-medium text-emerald-700"><CheckCircle2 className="h-4 w-4" /> Sudah tercatat atas nama Anda</div>
+    return <div className="flex items-center gap-1.5 text-sm font-medium text-emerald-700"><CheckCircle2 className="h-4 w-4" /> Sudah menjadi tanggung jawab Anda</div>
   }
   if (!item.holder) {
-    return <div className="text-sm font-medium text-emerald-700">Belum ada pemegang</div>
+    return <div className="text-sm font-medium text-emerald-700">Belum ada penanggung jawab</div>
   }
   return (
     <div className="flex items-start gap-1.5 text-sm text-amber-800">
       <UserRound className="mt-0.5 h-4 w-4 shrink-0" />
-      <span>Saat ini dipegang <b>{item.holder.name}</b>{item.holder.unit ? ` (${item.holder.unit})` : ''}</span>
+      <span>Penanggung jawab saat ini: <b>{item.holder.name}</b>{item.holder.unit ? ` (${item.holder.unit})` : ''}</span>
     </div>
   )
 }
@@ -343,8 +343,8 @@ export function ClaimDialog({ open, onClose, onDone, locations = [], initialItem
 
   return (
     <Modal open={open} onClose={onClose} size="lg"
-      title={picked ? 'Pastikan barangnya benar' : 'Klaim Barang'}
-      description={picked ? null : 'Cari barang kantor yang Anda pakai sehari-hari, lalu tandai sebagai milik Anda.'}>
+      title={picked ? 'Pastikan barangnya benar' : 'Tambah Barang'}
+      description={picked ? null : 'Cari barang kantor yang Anda pakai sehari-hari, lalu catat Anda sebagai penanggung jawabnya.'}>
       {picked ? (
         <ClaimConfirm item={picked} locations={locations} onBack={() => setPicked(null)}
           onDone={(it) => { onDone?.(it); onClose() }} />
@@ -364,7 +364,7 @@ export function ClaimDialog({ open, onClose, onDone, locations = [], initialItem
               <label className="flex h-12 cursor-pointer items-center gap-3 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700">
                 <input type="checkbox" className="h-5 w-5 accent-brand-600" checked={onlyUnclaimed}
                   onChange={(e) => setOnlyUnclaimed(e.target.checked)} />
-                Hanya yang belum ada pemegangnya
+                Hanya yang belum ada penanggung jawabnya
               </label>
             </div>
           </div>
@@ -390,7 +390,7 @@ export function ClaimDialog({ open, onClose, onDone, locations = [], initialItem
                 </div>
                 {!it.is_mine && (
                   <button type="button" onClick={() => setPicked(it)} className="btn-primary mt-3 h-11 w-full">
-                    Ini barang saya
+                    Pilih
                   </button>
                 )}
               </div>
@@ -438,10 +438,10 @@ function ClaimConfirm({ item, locations, onBack, onDone }) {
       if (roomId) body.room_id = Number(roomId)
       if (note.trim()) body.note = note.trim()
       const updated = await barangApi.claim(item.id, body)
-      notify('Berhasil! Barang sekarang tercatat atas nama Anda.')
+      notify('Berhasil! Anda sekarang tercatat sebagai penanggung jawab barang ini.')
       onDone?.(updated)
     } catch (err) {
-      setError(errorMessage(err, 'Klaim belum berhasil. Silakan coba lagi.'))
+      setError(errorMessage(err, 'Belum berhasil. Silakan coba lagi.'))
     } finally {
       setSaving(false)
     }
@@ -463,10 +463,10 @@ function ClaimConfirm({ item, locations, onBack, onDone }) {
         <div className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
           <div>
-            Barang ini sekarang tercatat dipegang oleh <b>{item.holder.name}</b>
+            Penanggung jawab barang ini sekarang <b>{item.holder.name}</b>
             {item.holder.since ? ` sejak ${formatDate(item.holder.since)}` : ''}.
-            Jika Anda lanjutkan, barang akan <b>pindah ke nama Anda</b> dan {item.holder.name} tidak lagi
-            tercatat sebagai pemegangnya. Pastikan barang ini memang Anda yang pakai.
+            Jika Anda lanjutkan, <b>tanggung jawabnya pindah ke Anda</b> dan {item.holder.name} tidak lagi
+            tercatat sebagai penanggung jawab. Pastikan barang ini memang Anda yang pakai.
           </div>
         </div>
       )}
@@ -496,7 +496,7 @@ function ClaimConfirm({ item, locations, onBack, onDone }) {
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button type="button" className="btn-ghost h-12" onClick={onBack} disabled={saving}>Kembali</button>
         <button type="button" className="btn-primary h-12 px-6 text-base" onClick={submit} disabled={saving}>
-          {saving && <Loader2 className="h-5 w-5 animate-spin" />} Ya, ini barang saya
+          {saving && <Loader2 className="h-5 w-5 animate-spin" />} Ya, saya penanggung jawabnya
         </button>
       </div>
     </div>

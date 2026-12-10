@@ -105,12 +105,12 @@ export default function BarangSayaPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="eyebrow">Inventaris Kantor</div>
-          <h1 className="page-title mt-1">Barang Saya</h1>
-          <p className="page-sub mt-0.5">Barang kantor yang Anda pakai sehari-hari. Laporkan di sini bila ada yang rusak.</p>
+          <h1 className="page-title mt-1">Tanggung Jawab Barang</h1>
+          <p className="page-sub mt-0.5">Barang milik kantor yang menjadi tanggung jawab Anda. Laporkan di sini bila ada yang rusak.</p>
         </div>
         <button type="button" onClick={() => setClaimOpen(true)} disabled={unavailable || !!blocked}
           className="btn-primary h-12 px-6 text-base shadow-md">
-          <PackageSearch className="h-5 w-5" /> Klaim Barang
+          <PackageSearch className="h-5 w-5" /> Tambah Barang
         </button>
       </div>
 
@@ -123,18 +123,18 @@ export default function BarangSayaPage() {
 
       {!blocked && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <SummaryCard icon={Package} label="Barang yang saya pegang" value={summary?.my_items ?? items?.length}
+          <SummaryCard icon={Package} label="Barang tanggung jawab saya" value={summary?.my_items ?? items?.length}
             tone="bg-gold-50 text-gold-700" onClick={() => setTab('barang')} />
           <SummaryCard icon={Wrench} label="Perbaikan sedang berjalan" value={openCount}
             tone="bg-sky-50 text-sky-700" onClick={() => setTab('perbaikan')} />
-          <SummaryCard icon={PackageSearch} label="Barang kantor belum ada pemegangnya" value={summary?.unclaimed_items}
+          <SummaryCard icon={PackageSearch} label="Barang kantor belum ada penanggung jawabnya" value={summary?.unclaimed_items}
             tone="bg-emerald-50 text-emerald-700" onClick={() => setClaimOpen(true)} />
         </div>
       )}
 
       <div role="tablist" className="grid grid-cols-2 rounded-xl bg-white p-1 ring-1 ring-[#e7ddc9]">
         {[
-          { key: 'barang', label: 'Barang yang saya pegang', icon: Package },
+          { key: 'barang', label: 'Tanggung jawab saya', icon: Package },
           { key: 'perbaikan', label: 'Permintaan perbaikan', icon: ClipboardList },
         ].map((t) => (
           <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
@@ -153,11 +153,11 @@ export default function BarangSayaPage() {
             ))}
           </div>
         ) : !unavailable && !blocked && (
-          <EmptyState title="Belum ada barang atas nama Anda"
-            action={<button type="button" onClick={() => setClaimOpen(true)} className="btn-primary h-12 px-6"><PackageSearch className="h-5 w-5" /> Klaim Barang</button>}>
+          <EmptyState title="Belum ada barang yang menjadi tanggung jawab Anda"
+            action={<button type="button" onClick={() => setClaimOpen(true)} className="btn-primary h-12 px-6"><PackageSearch className="h-5 w-5" /> Tambah Barang</button>}>
             Apakah Anda memakai laptop, komputer, printer, atau barang kantor lain setiap hari?
-            Tekan <b>Klaim Barang</b>, cari barangnya, lalu tandai sebagai milik Anda. Setelah itu Anda bisa
-            melaporkan kerusakan langsung dari sini.
+            Tekan <b>Tambah Barang</b>, cari barangnya, lalu catat Anda sebagai penanggung jawabnya.
+            Barangnya tetap milik kantor. Setelah itu Anda bisa melaporkan kerusakan langsung dari sini.
           </EmptyState>
         )
       ) : (
@@ -167,7 +167,7 @@ export default function BarangSayaPage() {
           </div>
         ) : !unavailable && !blocked && (
           <EmptyState icon={Wrench} title="Belum ada permintaan perbaikan">
-            Bila ada barang Anda yang rusak, buka tab <b>Barang yang saya pegang</b> lalu tekan
+            Bila ada barang tanggung jawab Anda yang rusak, buka tab <b>Tanggung jawab saya</b> lalu tekan
             <b> Lapor Kerusakan</b> pada barang tersebut. Perkembangannya akan muncul di sini.
           </EmptyState>
         )

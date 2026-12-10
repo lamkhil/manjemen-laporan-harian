@@ -176,6 +176,16 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('maintenance-requests', 'requests');
         Route::post('maintenance-requests', 'storeRequest')->middleware('throttle:20,1');
     });
+
+    // Minta Barang — permintaan barang persediaan ke gudang Sipeba (lihat MintaBarangController).
+    Route::prefix('minta-barang')->controller(\App\Http\Controllers\MintaBarangController::class)->group(function () {
+        Route::get('categories', 'categories');
+        Route::get('items', 'items');
+        Route::get('requests', 'requests');
+        Route::get('requests/{id}', 'show')->whereNumber('id');
+        Route::post('requests', 'store')->middleware('throttle:20,1');
+        Route::post('requests/{id}/cancel', 'cancel')->whereNumber('id')->middleware('throttle:30,1');
+    });
 });
 
 

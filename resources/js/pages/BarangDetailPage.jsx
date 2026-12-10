@@ -55,7 +55,7 @@ export default function BarangDetailPage() {
 
   const back = (
     <Link to="/barang" className="inline-flex h-11 items-center gap-2 text-sm font-semibold text-slate-600 hover:text-slate-900">
-      <ArrowLeft className="h-5 w-5" /> Kembali ke Barang Saya
+      <ArrowLeft className="h-5 w-5" /> Kembali ke Tanggung Jawab Barang
     </Link>
   )
 
@@ -104,10 +104,10 @@ export default function BarangDetailPage() {
           <div className="flex items-start gap-1.5 text-sm text-slate-600">
             <UserRound className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
             {item.is_mine
-              ? <span>Dipegang <b>Anda</b>{item.holder?.since ? ` sejak ${formatDate(item.holder.since)}` : ''}</span>
+              ? <span>Tanggung jawab <b>Anda</b>{item.holder?.since ? ` sejak ${formatDate(item.holder.since)}` : ''}</span>
               : item.holder
-                ? <span>Dipegang <b>{item.holder.name}</b>{item.holder.unit ? ` (${item.holder.unit})` : ''}</span>
-                : <span>Belum ada pemegang</span>}
+                ? <span>Penanggung jawab: <b>{item.holder.name}</b>{item.holder.unit ? ` (${item.holder.unit})` : ''}</span>
+                : <span>Belum ada penanggung jawab</span>}
           </div>
         </div>
 
@@ -118,12 +118,12 @@ export default function BarangDetailPage() {
                 <Wrench className="h-5 w-5" /> {item.open_request ? 'Kerusakan sudah dilaporkan' : 'Lapor Kerusakan'}
               </button>
               <button type="button" className="btn-ghost h-12" onClick={() => setReleaseOpen(true)}>
-                <Hand className="h-5 w-5" /> Bukan lagi saya
+                <Hand className="h-5 w-5" /> Bukan tanggung jawab saya lagi
               </button>
             </>
           ) : (
             <button type="button" className="btn-primary h-12 sm:col-span-2" onClick={() => setClaimItem(true)}>
-              <PackageSearch className="h-5 w-5" /> Ini barang saya
+              <PackageSearch className="h-5 w-5" /> Saya penanggung jawabnya
             </button>
           )}
         </div>
@@ -135,7 +135,7 @@ export default function BarangDetailPage() {
         ) : <p className="text-sm text-slate-500">Belum pernah ada permintaan perbaikan untuk barang ini.</p>}
       </Section>
 
-      <Section icon={History} title="Riwayat pemegang">
+      <Section icon={History} title="Riwayat penanggung jawab">
         {holders.length ? (
           <Timeline rows={holders.map((h) => ({
             current: !h.until,
@@ -148,7 +148,7 @@ export default function BarangDetailPage() {
               </div>
             ),
           }))} />
-        ) : <p className="text-sm text-slate-500">Belum ada catatan pemegang.</p>}
+        ) : <p className="text-sm text-slate-500">Belum ada catatan penanggung jawab.</p>}
       </Section>
 
       <Section icon={Hammer} title="Riwayat perawatan & perbaikan">
