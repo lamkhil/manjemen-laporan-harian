@@ -39,7 +39,6 @@ class User extends Authenticatable implements FilamentUser
         ];
     }
 
-
     public function canAccessPanel(Panel $panel): bool
     {
         return $this->role === 'admin';
@@ -91,5 +90,10 @@ class User extends Authenticatable implements FilamentUser
     public function canManageMasterData(): bool
     {
         return in_array($this->role, ['admin', 'koordinator_bidang', 'koordinator_subbidang'], true);
+    }
+
+    public function pushSubscriptions(): HasMany
+    {
+        return $this->hasMany(PushSubscription::class);
     }
 }

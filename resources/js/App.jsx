@@ -17,6 +17,7 @@ const UsersPage = lazy(() => import('./pages/UsersPage'))
 const AktivitasPage = lazy(() => import('./pages/AktivitasPage'))
 const GratifikasiPage = lazy(() => import('./pages/GratifikasiPage'))
 const MintaBarangPage = lazy(() => import('./pages/MintaBarangPage'))
+const NotifikasiPage = lazy(() => import('./pages/NotifikasiPage'))
 const RekapPage = lazy(() => import('./pages/RekapPage'))
 const VerifikasiTeknisPage = lazy(() => import('./pages/VerifikasiTeknisPage'))
 const KehadiranPemohonPage = lazy(() => import('./pages/KehadiranPemohonPage'))
@@ -97,6 +98,7 @@ export default function App() {
         <Route path="/aktivitas/new" element={<AktivitasEditPage />} />
         <Route path="/aktivitas/:id" element={<AktivitasEditPage />} />
         <Route path="/minta-barang" element={<MintaBarangPage />} />
+        <Route path="/notifikasi" element={<NotifikasiPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/reports" element={<Navigate to="/aktivitas" replace />} />
         <Route path="/reports/new" element={<Navigate to="/aktivitas/new" replace />} />

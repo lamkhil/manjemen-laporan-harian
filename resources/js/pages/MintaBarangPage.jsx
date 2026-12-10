@@ -328,6 +328,15 @@ export default function MintaBarangPage() {
 
   useEffect(() => { load() }, [load])
 
+  // Dibuka dari notifikasi (?permintaan=ID): langsung tampilkan rinciannya.
+  const focusId = Number(params.get('permintaan')) || null
+  useEffect(() => {
+    if (!focusId || !requests) return
+    const found = requests.find((r) => r.id === focusId)
+    if (found) setDetail(found)
+    setParams({ tab: 'permintaan' }, { replace: true })
+  }, [focusId, requests]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const addItem = (item) => setCart((c) => (c[item.id] || Object.keys(c).length >= MAX_LINES ? c : { ...c, [item.id]: { item, qty: 1 } }))
   const setQty = (id, qty) => setCart((c) => (c[id] ? { ...c, [id]: { ...c[id], qty } } : c))
   const removeItem = (id) => setCart((c) => {

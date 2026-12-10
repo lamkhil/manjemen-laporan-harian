@@ -71,6 +71,14 @@ return [
         'token' => env('SIPEBA_PORTAL_TOKEN'),
     ],
 
+    // Web Push: kabar ke HP pegawai walau Laporan ditutup. Buat kunci dengan
+    // `php artisan laporan:vapid`. Kosong = push nonaktif (lonceng tetap jalan).
+    'webpush' => [
+        'public_key' => env('VAPID_PUBLIC_KEY'),
+        'private_key' => env('VAPID_PRIVATE_KEY'),
+        'subject' => env('VAPID_SUBJECT', 'https://laporan.dpmptsp-surabaya.my.id'),
+    ],
+
     // Telegram Bot — pengiriman laporan PDF otomatis ke grup.
     'telegram' => [
         'token' => env('TELEGRAM_BOT_TOKEN'),

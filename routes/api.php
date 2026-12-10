@@ -26,6 +26,9 @@ Route::get('/config', [AuthController::class, 'config']);
 // Rate limit: maksimal 10 percobaan login per menit per IP (mitigasi brute-force).
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 
+// Kabar dari Sipeba untuk pegawai (server-ke-server, token portal).
+Route::post('/integrations/sipeba/notify', [\App\Http\Controllers\SipebaWebhookController::class, 'notify'])->middleware('throttle:300,1');
+
 Route::get('/users/example-csv', [UserController::class, 'exampleCsv']);
 
 Route::middleware('auth:sanctum')->group(function () {
@@ -178,6 +181,16 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // Minta Barang — permintaan barang persediaan ke gudang Sipeba (lihat MintaBarangController).
+    Route::prefix('notifikasi')->controller(\App\Http\Controllers\NotifikasiController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::get('summary', 'summary');
+        Route::post('read-all', 'readAll');
+        Route::post('push', 'subscribe')->middleware('throttle:20,1');
+        Route::delete('push', 'unsubscribe');
+        Route::post('test', 'test')->middleware('throttle:6,1');
+        Route::post('{id}/read', 'read')->whereUuid('id');
+    });
+
     Route::prefix('minta-barang')->controller(\App\Http\Controllers\MintaBarangController::class)->group(function () {
         Route::get('categories', 'categories');
         Route::get('items', 'items');

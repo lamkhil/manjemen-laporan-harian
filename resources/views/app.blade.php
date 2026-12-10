@@ -3,6 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" href="/favicon.ico" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="theme-color" content="#d21227" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="LaporCak" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>LaporCak — Laporan dan Portal Catatan Aktivitas Kinerja</title>
     <meta name="description" content="LaporCak — Laporan dan Portal Catatan Aktivitas Kinerja DPMPTSP Kota Surabaya" />
